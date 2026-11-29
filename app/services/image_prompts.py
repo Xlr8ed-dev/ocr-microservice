@@ -57,8 +57,11 @@ _INVOICE_SCHEMA = {
         "notes": {"type": ["string", "null"]},
     },
     "required": [
-        "vendor_name", "invoice_number", "invoice_date",
-        "total", "line_items",
+        "vendor_name",
+        "invoice_number",
+        "invoice_date",
+        "total",
+        "line_items",
     ],
 }
 
@@ -309,6 +312,7 @@ IMAGE_TYPE_META: dict[ImageOCRType, dict] = {
 # REQUESTED-CONTENT BUILDERS
 # =========================================================
 
+
 def build_image_system_prompt(
     meta: dict,
     *,
@@ -342,11 +346,9 @@ def build_image_response_schema(
         return meta["response_schema"]
 
     schema = copy.deepcopy(meta["response_schema"])
-    schema.setdefault("properties", {})["requested"] = (
-        build_requested_response_schema(
-            keys=requested_keys,
-            prompt=requested_prompt,
-        )
+    schema.setdefault("properties", {})["requested"] = build_requested_response_schema(
+        keys=requested_keys,
+        prompt=requested_prompt,
     )
     schema["required"] = [*schema.get("required", []), "requested"]
     return schema

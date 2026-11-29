@@ -1,6 +1,6 @@
-from dataclasses import dataclass
 import hashlib
 import uuid
+from dataclasses import dataclass
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -9,6 +9,8 @@ from app.config import settings
 from app.services.auth_service import (
     AuthServiceError,
     AuthServiceUnauthorized,
+)
+from app.services.auth_service import (
     get_current_user as fetch_auth_user,
 )
 from app.utils.jwt import decode_jwt
@@ -50,6 +52,7 @@ _ROLE_MAP = {
 # AUTH MODE: "auth_service" (recommended) | "jwt" (legacy) | "mock"
 # =========================================================
 
+
 def _unauthorized(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -77,11 +80,9 @@ def _uuid_to_int(value: uuid.UUID | str) -> int:
     else:
         try:
             raw = uuid.UUID(str(value)).hex
-        except (ValueError, AttributeError):
+        except ValueError, AttributeError:
             raw = str(value)
-    digest = hashlib.sha256(
-        f"{settings.AUTH_ID_HASH_SALT}:{raw}".encode()
-    ).digest()
+    digest = hashlib.sha256(f"{settings.AUTH_ID_HASH_SALT}:{raw}".encode()).digest()
     # First 31 bits; 0 is not a useful owner id, so shift it to 1.
     mapped = int.from_bytes(digest[:4], "big") & 0x7FFFFFFF
     return mapped or 1
@@ -123,9 +124,7 @@ async def _user_from_auth_service(
     request: Request,
     creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
     x_user_id: str | None = Header(None, alias="X-User-Id"),
-    x_device_fingerprint: str | None = Header(
-        None, alias=DEVICE_FINGERPRINT_HEADER
-    ),
+    x_device_fingerprint: str | None = Header(None, alias=DEVICE_FINGERPRINT_HEADER),
 ) -> CurrentUser:
     """Validate the request via nexby-auth-service.
 
@@ -149,7 +148,7 @@ async def _user_from_auth_service(
 
     try:
         claimed_user_id = uuid.UUID(x_user_id.strip())
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         raise _unauthorized("X-User-Id must be the auth-service user UUID")
 
     if not x_device_fingerprint or not x_device_fingerprint.strip():
@@ -190,7 +189,7 @@ async def _user_from_auth_service(
 
 
 async def _user_from_jwt(
-        creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> CurrentUser:
     """Legacy path: decode an SSO-issued token directly. Kept for deployments
     that still use the old SSO issuer. New deployments use AUTH_MODE=auth_service.
@@ -217,14 +216,14 @@ async def _user_from_jwt(
 
 
 async def _user_from_headers(
-        x_user_id: int = Header(..., alias="X-User-Id"),
-        x_user_role: str = Header(..., alias="X-User-Role"),
-        x_admin_id: int | None = Header(None, alias="X-Admin-Id"),
-        x_agent_id: int | None = Header(None, alias="X-Agent-Id"),
-        x_company_name: str | None = Header(None, alias="X-Company-Name"),
-        x_user_email: str | None = Header(None, alias="X-User-Email"),
-        x_user_name: str | None = Header(None, alias="X-User-Name"),
-        x_org_slug: str | None = Header(None, alias="X-Organization"),
+    x_user_id: int = Header(..., alias="X-User-Id"),
+    x_user_role: str = Header(..., alias="X-User-Role"),
+    x_admin_id: int | None = Header(None, alias="X-Admin-Id"),
+    x_agent_id: int | None = Header(None, alias="X-Agent-Id"),
+    x_company_name: str | None = Header(None, alias="X-Company-Name"),
+    x_user_email: str | None = Header(None, alias="X-User-Email"),
+    x_user_name: str | None = Header(None, alias="X-User-Name"),
+    x_org_slug: str | None = Header(None, alias="X-Organization"),
 ) -> CurrentUser:
     """DEV ONLY. Reads identity from plain HTTP headers.
 
@@ -247,6 +246,7 @@ async def _user_from_headers(
 # The dependency everything depends on
 # =========================================================
 
+
 def _pick_auth():
     if settings.AUTH_MODE == "mock":
         return _user_from_headers
@@ -262,8 +262,9 @@ current_user = _pick_auth()
 # Service-to-service token (unchanged)
 # =========================================================
 
+
 async def require_service_token(
-        x_service_token: str = Header(..., alias="X-Service-Token"),
+    x_service_token: str = Header(..., alias="X-Service-Token"),
 ) -> None:
     if x_service_token != settings.SERVICE_TOKEN:
         raise HTTPException(

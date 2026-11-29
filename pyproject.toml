@@ -1,0 +1,65 @@
+[project]
+name = "ocr-visitor-service"
+version = "1.0.0"
+description = "OCR for business cards, documents and images, with event and visitor records"
+requires-python = "==3.14.*"
+# Only the packages this project uses itself. uv.lock records the exact
+# versions of these and of everything they need.
+dependencies = [
+    "alembic>=1.19.1",
+    "anyio>=4.14.2",
+    "asyncpg>=0.31.0",
+    "boto3>=1.43.74",
+    "botocore>=1.43.74",
+    "celery>=5.6.3",
+    "fastapi==0.165.0",
+    "httpx>=0.28.1",
+    # Needed by the session cookie used for the admin login.
+    "itsdangerous",
+    "pillow>=12.3.0",
+    "pydantic>=2.13.4",
+    "pydantic-settings>=2.15.0",
+    # "crypto" is needed to check RS256 tokens.
+    "pyjwt[crypto]",
+    "pymupdf>=1.28.2",
+    "pytesseract>=0.3.13",
+    "python-docx>=1.1",
+    "python-multipart>=0.0.32",
+    # Listed on its own because Celery uses it to reach the Redis broker.
+    "redis>=8.1.0",
+    "sqladmin",
+    "sqlalchemy[asyncio]>=2.0.52",
+    "starlette>=1.6.0",
+    "uvicorn[standard]>=0.52.4",
+]
+
+[dependency-groups]
+dev = [
+    "black",
+    "ipython>=9.19.1",
+    "pre-commit",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "ruff",
+]
+
+[tool.uv]
+# This is an app, not a library, so uv does not build or install it.
+package = false
+
+[tool.pytest.ini_options]
+# Without this, pytest also picks up the manual script test_tesseract.py in
+# the root folder.
+testpaths = ["test"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI expects these calls as default arguments.
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.Form",
+    "fastapi.Header", "fastapi.Body", "fastapi.Path", "fastapi.Security",
+    "fastapi.Cookie",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# SQLAdmin views are set up with lists and dictionaries on the class.
+"app/admin.py" = ["RUF012"]

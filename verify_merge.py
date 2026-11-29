@@ -3,8 +3,8 @@
 Run:  python verify_merge.py
 """
 
-from app.services.document_structure import ChunkResult
 from app.services.document_merge import merge_chunk_results
+from app.services.document_structure import ChunkResult
 
 
 def test_heading_dedup():
@@ -13,8 +13,11 @@ def test_heading_dedup():
         chunk_index=0,
         blocks=[
             {"type": "heading", "level": 1, "text": "1. Introduction", "page": 1},
-            {"type": "paragraph", "text": "The purpose of this tender is to invite suppliers.",
-             "page": 1},
+            {
+                "type": "paragraph",
+                "text": "The purpose of this tender is to invite suppliers.",
+                "page": 1,
+            },
             {"type": "heading", "level": 2, "text": "1.1 Scope", "page": 1},
         ],
         title="Tender for Supply of Industrial Equipment",
@@ -24,7 +27,11 @@ def test_heading_dedup():
         blocks=[
             # This heading appears at the tail of chunk 1's overlap
             {"type": "heading", "level": 2, "text": "1.1 Scope", "page": 1},
-            {"type": "paragraph", "text": "The scope includes supply, installation.", "page": 1},
+            {
+                "type": "paragraph",
+                "text": "The scope includes supply, installation.",
+                "page": 1,
+            },
             {"type": "heading", "level": 1, "text": "2. Eligibility", "page": 1},
         ],
     )

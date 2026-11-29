@@ -6,7 +6,6 @@ from app.dependencies import require_service_token
 from app.schemas.ocr import OCRCallbackPayload
 from app.services import ocr_service
 
-
 router = APIRouter(prefix="/internal", tags=["Internal"])
 
 

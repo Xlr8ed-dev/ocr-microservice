@@ -49,7 +49,7 @@ class OCRCallbackPayload(BaseModel):
 
     job_id: str
     txn_id: str
-    job_type: str                 # ocr_primary | ocr_secondary
-    status: str                   # completed | failed
+    job_type: str  # ocr_primary | ocr_secondary
+    status: str  # completed | failed
     result: dict | None = None
     error: str | None = None

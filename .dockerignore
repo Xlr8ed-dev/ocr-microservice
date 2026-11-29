@@ -1,0 +1,17 @@
+# Block everything, then allow only what the Dockerfile needs. This keeps the
+# build fast, and a new file in the repo (such as a secret) is never sent to
+# Docker by mistake.
+*
+
+!pyproject.toml
+!uv.lock
+!.python-version
+!alembic.ini
+!alembic/
+!app/
+
+# Inside the allowed folders, still leave these out.
+**/__pycache__
+**/*.py[cod]
+**/.env*
+**/*.log

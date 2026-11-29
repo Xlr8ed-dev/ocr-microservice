@@ -8,13 +8,15 @@ from app.schemas.event import EventCreate, EventUpdate
 from app.utils.hierarchy import apply_event_hierarchy
 from app.utils.pagination import Page
 
-
 # =========================================================
 # CREATE
 # =========================================================
 
+
 async def create_event(
-    db: AsyncSession, user: CurrentUser, data: EventCreate,
+    db: AsyncSession,
+    user: CurrentUser,
+    data: EventCreate,
 ) -> Event:
     if user.role not in ("ADMIN", "SUPER_ADMIN"):
         raise HTTPException(
@@ -40,8 +42,11 @@ async def create_event(
 # READ — single
 # =========================================================
 
+
 async def get_event(
-    db: AsyncSession, user: CurrentUser, event_id: int,
+    db: AsyncSession,
+    user: CurrentUser,
+    event_id: int,
 ) -> Event:
     stmt = select(Event).where(Event.id == event_id)
     stmt = apply_event_hierarchy(stmt, user)
@@ -58,6 +63,7 @@ async def get_event(
 # =========================================================
 # READ — list
 # =========================================================
+
 
 async def list_events(
     db: AsyncSession,
@@ -82,11 +88,7 @@ async def list_events(
     total = (await db.scalar(count_stmt)) or 0
 
     # page
-    stmt = (
-        base.order_by(Event.created_at.desc())
-        .limit(page.limit)
-        .offset(page.offset)
-    )
+    stmt = base.order_by(Event.created_at.desc()).limit(page.limit).offset(page.offset)
     rows = (await db.scalars(stmt)).all()
 
     return list(rows), total
@@ -96,8 +98,12 @@ async def list_events(
 # UPDATE
 # =========================================================
 
+
 async def update_event(
-    db: AsyncSession, user: CurrentUser, event_id: int, data: EventUpdate,
+    db: AsyncSession,
+    user: CurrentUser,
+    event_id: int,
+    data: EventUpdate,
 ) -> Event:
     if user.role not in ("ADMIN", "SUPER_ADMIN"):
         raise HTTPException(
@@ -120,8 +126,11 @@ async def update_event(
 # DELETE
 # =========================================================
 
+
 async def delete_event(
-    db: AsyncSession, user: CurrentUser, event_id: int,
+    db: AsyncSession,
+    user: CurrentUser,
+    event_id: int,
 ) -> None:
     if user.role not in ("ADMIN", "SUPER_ADMIN"):
         raise HTTPException(

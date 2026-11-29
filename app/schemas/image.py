@@ -21,6 +21,7 @@ RequestedKey = Annotated[
 # SUPPORTED TYPES — used by GET /images/types
 # =========================================================
 
+
 class ImageTypeInfo(BaseModel):
     key: str
     label: str
@@ -36,16 +37,18 @@ class ImageTypeListOut(BaseModel):
 # REQUEST / RESPONSE
 # =========================================================
 
+
 class ImageBatchCreateRequest(BaseModel):
     """Create a batch of image OCR jobs. 1 to 30 files.
 
     Accepted file_type values: jpg | jpeg | png | webp.
     All files in the batch share the same image_type.
     """
+
     image_type: str = Field(
         ...,
         description="One of: invoice | receipt | visiting_card | "
-                    "hotel_menu | id_card | handwritten | generic",
+        "hotel_menu | id_card | handwritten | generic",
     )
     files: list[FileInput] = Field(
         ...,

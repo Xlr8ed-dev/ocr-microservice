@@ -10,7 +10,7 @@ boundaries.
 """
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from app.services.document_extract import ExtractedText, Line
 from app.services.heading_detect import HeadingHint
@@ -38,6 +38,7 @@ HARD_SPLIT_CHARS = TARGET_CHARS
 # OUTPUT SHAPE
 # =========================================================
 
+
 @dataclass
 class Chunk:
     chunk_index: int  # 0-based
@@ -55,9 +56,10 @@ class Chunk:
 # PUBLIC ENTRY POINT
 # =========================================================
 
+
 def chunk_document(
-        extracted: ExtractedText,
-        headings: list[HeadingHint],
+    extracted: ExtractedText,
+    headings: list[HeadingHint],
 ) -> list[Chunk]:
     """Split the document into chunks suitable for AI processing.
 
@@ -101,10 +103,12 @@ def chunk_document(
 # BLOCKS — logical units
 # =========================================================
 
+
 @dataclass
 class _Block:
     """A logical unit of content — a heading, a paragraph, or a small group
     of consecutive non-heading lines that form one paragraph."""
+
     text: str
     start_line: int
     end_line: int  # exclusive
@@ -115,8 +119,8 @@ class _Block:
 
 
 def _build_blocks(
-        lines: list[Line],
-        headings: list[HeadingHint],
+    lines: list[Line],
+    headings: list[HeadingHint],
 ) -> list[_Block]:
     """Split the document into blocks.
 
@@ -138,12 +142,14 @@ def _build_blocks(
         if not buffer:
             return
         text = _join_paragraph([l.text for l in buffer])
-        blocks.append(_Block(
-            text=text,
-            start_line=buffer_start if buffer_start is not None else 0,
-            end_line=buffer[-1].page and buffer[-1].__dict__.get("_i", 0) or 0,
-            page=buffer[0].page,
-        ))
+        blocks.append(
+            _Block(
+                text=text,
+                start_line=buffer_start if buffer_start is not None else 0,
+                end_line=buffer[-1].page and buffer[-1].__dict__.get("_i", 0) or 0,
+                page=buffer[0].page,
+            )
+        )
         buffer = []
         buffer_start = None
 
@@ -157,12 +163,14 @@ def _build_blocks(
         if not buffer:
             return
         text = _join_paragraph([l.text for l in buffer])
-        blocks.append(_Block(
-            text=text,
-            start_line=buffer_start,
-            end_line=buffer_start + len(buffer),
-            page=buffer[0].page,
-        ))
+        blocks.append(
+            _Block(
+                text=text,
+                start_line=buffer_start,
+                end_line=buffer_start + len(buffer),
+                page=buffer[0].page,
+            )
+        )
         buffer = []
         buffer_start = None
 
@@ -170,15 +178,17 @@ def _build_blocks(
         hint = heading_by_index.get(idx)
         if hint is not None:
             flush()
-            blocks.append(_Block(
-                text=line.text,
-                start_line=idx,
-                end_line=idx + 1,
-                page=line.page,
-                is_heading=True,
-                heading_level=hint.level,
-                heading_text=line.text,
-            ))
+            blocks.append(
+                _Block(
+                    text=line.text,
+                    start_line=idx,
+                    end_line=idx + 1,
+                    page=line.page,
+                    is_heading=True,
+                    heading_level=hint.level,
+                    heading_text=line.text,
+                )
+            )
         else:
             if not buffer:
                 buffer_start = idx
@@ -201,6 +211,7 @@ def _join_paragraph(parts: list[str]) -> str:
 # PACK BLOCKS INTO CHUNKS
 # =========================================================
 
+
 def _pack_blocks(blocks: list[_Block], lines: list[Line]) -> list[Chunk]:
     """Greedy pack blocks into chunks of up to TARGET_CHARS.
 
@@ -211,7 +222,6 @@ def _pack_blocks(blocks: list[_Block], lines: list[Line]) -> list[Chunk]:
     chunks: list[Chunk] = []
     current_blocks: list[_Block] = []
     current_chars = 0
-    current_heading: _Block | None = None
 
     def close_chunk() -> None:
         nonlocal current_blocks, current_chars
@@ -234,17 +244,19 @@ def _pack_blocks(blocks: list[_Block], lines: list[Line]) -> list[Chunk]:
                 h_ctx = b.heading_text
                 h_level = b.heading_level
 
-        chunks.append(Chunk(
-            chunk_index=0,  # set later
-            chunk_total=0,  # set later
-            text=text,
-            start_line=start_line,
-            end_line=end_line,
-            start_page=start_page,
-            end_page=end_page,
-            heading_context=h_ctx,
-            heading_level=h_level,
-        ))
+        chunks.append(
+            Chunk(
+                chunk_index=0,  # set later
+                chunk_total=0,  # set later
+                text=text,
+                start_line=start_line,
+                end_line=end_line,
+                start_page=start_page,
+                end_page=end_page,
+                heading_context=h_ctx,
+                heading_level=h_level,
+            )
+        )
 
         current_blocks = []
         current_chars = 0
@@ -257,17 +269,19 @@ def _pack_blocks(blocks: list[_Block], lines: list[Line]) -> list[Chunk]:
             close_chunk()
             # emit as its own chunk, possibly split further
             for piece in _hard_split_block(block, HARD_SPLIT_CHARS):
-                chunks.append(Chunk(
-                    chunk_index=0,
-                    chunk_total=0,
-                    text=piece.text,
-                    start_line=piece.start_line,
-                    end_line=piece.end_line,
-                    start_page=piece.page,
-                    end_page=piece.page,
-                    heading_context=piece.heading_text,
-                    heading_level=piece.heading_level,
-                ))
+                chunks.append(
+                    Chunk(
+                        chunk_index=0,
+                        chunk_total=0,
+                        text=piece.text,
+                        start_line=piece.start_line,
+                        end_line=piece.end_line,
+                        start_page=piece.page,
+                        end_page=piece.page,
+                        heading_context=piece.heading_text,
+                        heading_level=piece.heading_level,
+                    )
+                )
             continue
 
         # --- would exceed target? close and start fresh ---
@@ -276,9 +290,6 @@ def _pack_blocks(blocks: list[_Block], lines: list[Line]) -> list[Chunk]:
 
         current_blocks.append(block)
         current_chars += block_chars
-
-        if block.is_heading:
-            current_heading = block
 
     close_chunk()
     return chunks
@@ -301,13 +312,15 @@ def _hard_split_block(block: _Block, max_chars: int) -> list[_Block]:
                     break
         piece_text = text[start:end].strip()
         if piece_text:
-            pieces.append(_Block(
-                text=piece_text,
-                start_line=block.start_line,
-                end_line=block.end_line,
-                page=block.page,
-                is_heading=False,
-            ))
+            pieces.append(
+                _Block(
+                    text=piece_text,
+                    start_line=block.start_line,
+                    end_line=block.end_line,
+                    page=block.page,
+                    is_heading=False,
+                )
+            )
         start = end
 
     return pieces
@@ -316,6 +329,7 @@ def _hard_split_block(block: _Block, max_chars: int) -> list[_Block]:
 # =========================================================
 # OVERLAP
 # =========================================================
+
 
 def _apply_overlap(chunks: list[Chunk]) -> list[Chunk]:
     """Prepend the tail of each chunk to the head of the next.
@@ -346,13 +360,13 @@ def _take_tail(text: str, max_chars: int) -> str:
     tail_start = len(text) - max_chars
     para_break = text.rfind("\n\n", tail_start, len(text))
     if para_break != -1:
-        return text[para_break + 2:].strip()
+        return text[para_break + 2 :].strip()
 
     # Otherwise cut at sentence boundary
     for sep in (". ", "! ", "? "):
         pos = text.rfind(sep, tail_start, len(text))
         if pos != -1:
-            return text[pos + len(sep):].strip()
+            return text[pos + len(sep) :].strip()
 
     # Fall back to a raw cut
     return text[tail_start:].strip()

@@ -1,13 +1,11 @@
-import uuid
 import logging
+import uuid
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.models import OCRJob, JobStatus, JobType, WebhookStatus, Visitor
+from app.models import JobStatus, JobType, OCRJob, Visitor, WebhookStatus
 from app.tasks.ocr_tasks import run_ocr_primary, run_ocr_secondary
-
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +13,7 @@ logger = logging.getLogger(__name__)
 # =========================================================
 # DISPATCH HELPERS
 # =========================================================
+
 
 async def enqueue_primary_ocr(
     db: AsyncSession,
@@ -42,7 +41,7 @@ async def enqueue_primary_ocr(
         payload={"front": front_url, "back": back_url},
         callback_url=settings.OCR_CALLBACK_URL,
         status=JobStatus.PENDING,
-        webhook_status=WebhookStatus.NOT_REQUIRED,   # direct DB write for v1
+        webhook_status=WebhookStatus.NOT_REQUIRED,  # direct DB write for v1
     )
     db.add(job)
     await db.flush()
@@ -63,9 +62,7 @@ async def enqueue_secondary_ocr(
     user_id: int,
 ) -> OCRJob | None:
     """Insert an OCRJob for secondary cards and dispatch."""
-    valid_cards = [
-        [f, b] for (f, b) in cards if f or b
-    ]
+    valid_cards = [[f, b] for (f, b) in cards if f or b]
     if not valid_cards:
         return None
 
@@ -92,9 +89,12 @@ async def enqueue_secondary_ocr(
 # CALLBACK HANDLER (kept for future use — currently unused)
 # =========================================================
 
+
 async def handle_ocr_callback(db: AsyncSession, payload) -> None:
     """Unused in v1 (worker writes to DB directly).
     Kept so the /internal/ocr/callback endpoint has a target.
     """
     logger.warning("handle_ocr_callback called but not implemented in v1")
-    raise NotImplementedError("HTTP callbacks not used in v1; worker writes DB directly.")
+    raise NotImplementedError(
+        "HTTP callbacks not used in v1; worker writes DB directly."
+    )

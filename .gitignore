@@ -13,7 +13,6 @@ env/
 
 # Environment variables and secrets
 .env
-.env.*
 !.env.example
 
 # IDE
@@ -36,3 +35,7 @@ do_upload.py
 test_full_flow.py
 test_upload.py
 postman
+
+# Avoid claude code.
+.claude/*
+CLAUDE.md

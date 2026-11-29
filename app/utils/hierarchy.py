@@ -6,10 +6,10 @@ from app.models import Event, Visitor
 
 def apply_event_hierarchy(stmt: Select, user: CurrentUser) -> Select:
     """Filter events by role.
-       SUPER_ADMIN → all
-       ADMIN       → events where admin_id == user.admin_id
-       AGENT       → events where admin_id == user.admin_id
-                    (agents see events their admin created; they cannot create events)
+    SUPER_ADMIN → all
+    ADMIN       → events where admin_id == user.admin_id
+    AGENT       → events where admin_id == user.admin_id
+                 (agents see events their admin created; they cannot create events)
     """
     if user.role == "SUPER_ADMIN":
         return stmt
@@ -18,9 +18,9 @@ def apply_event_hierarchy(stmt: Select, user: CurrentUser) -> Select:
 
 def apply_visitor_hierarchy(stmt: Select, user: CurrentUser) -> Select:
     """Filter visitors by role.
-       SUPER_ADMIN → all
-       ADMIN       → visitors where admin_id == user.admin_id
-       AGENT       → visitors where agent_id == user.id
+    SUPER_ADMIN → all
+    ADMIN       → visitors where admin_id == user.admin_id
+    AGENT       → visitors where agent_id == user.id
     """
     if user.role == "SUPER_ADMIN":
         return stmt

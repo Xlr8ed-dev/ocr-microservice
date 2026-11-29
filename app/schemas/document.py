@@ -9,7 +9,7 @@ against its own model based on the `type` field.
 """
 
 from datetime import datetime
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     AliasChoices,
@@ -31,6 +31,7 @@ RequestedKey = Annotated[
 # SUPPORTED DOCUMENT TYPES — used by GET /documents/types
 # =========================================================
 
+
 class DocumentTypeInfo(BaseModel):
     key: str
     label: str
@@ -45,6 +46,7 @@ class DocumentTypeListOut(BaseModel):
 # =========================================================
 # BLOCK TYPES
 # =========================================================
+
 
 class HeadingBlock(BaseModel):
     type: Literal["heading"] = "heading"
@@ -81,20 +83,19 @@ class PageBreakBlock(BaseModel):
 
 class ImageBlock(BaseModel):
     """An embedded image we detected but did not OCR."""
+
     type: Literal["image"] = "image"
     page: int
     description: str | None = None
 
 
 Block = Annotated[
-    Union[
-        HeadingBlock,
-        ParagraphBlock,
-        ListBlock,
-        TableBlock,
-        PageBreakBlock,
-        ImageBlock,
-    ],
+    HeadingBlock
+    | ParagraphBlock
+    | ListBlock
+    | TableBlock
+    | PageBreakBlock
+    | ImageBlock,
     Field(discriminator="type"),
 ]
 
@@ -103,11 +104,12 @@ Block = Annotated[
 # OUTPUT ENVELOPE
 # =========================================================
 
+
 class DocumentMetadata(BaseModel):
     page_count: int | None = None
     language: str | None = None
-    extraction_method: str | None = None   # pdf_text | pdf_scan | docx | doc | txt
-    document_type: str | None = None       # generic | tender | srs | ...
+    extraction_method: str | None = None  # pdf_text | pdf_scan | docx | doc | txt
+    document_type: str | None = None  # generic | tender | srs | ...
     chunk_count: int | None = None
     char_count: int | None = None
     processing_time_ms: int | None = None
@@ -125,11 +127,13 @@ class DocumentOutput(BaseModel):
 # REQUEST / RESPONSE
 # =========================================================
 
+
 class DocumentBatchCreateRequest(BaseModel):
     """Create a batch of document OCR jobs. 1 to 30 files.
 
     Accepted file_type values: pdf | docx | txt.
     """
+
     files: list[FileInput] = Field(
         ...,
         min_length=1,

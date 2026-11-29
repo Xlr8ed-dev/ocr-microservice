@@ -6,7 +6,7 @@ stays in one place.
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,15 +30,16 @@ logger = logging.getLogger(__name__)
 # CREATE
 # =========================================================
 
+
 async def create_batch(
-        db: AsyncSession,
-        *,
-        admin_id: int,
-        user_id: int,
-        kind: BatchKind,
-        template_id: str | None,
-        total_files: int,
-        label: str | None = None,
+    db: AsyncSession,
+    *,
+    admin_id: int,
+    user_id: int,
+    kind: BatchKind,
+    template_id: str | None,
+    total_files: int,
+    label: str | None = None,
 ) -> Batch:
     """Insert a batch row with initial counters.
 
@@ -67,6 +68,7 @@ async def create_batch(
 # =========================================================
 # RECOMPUTE
 # =========================================================
+
 
 async def refresh_batch_counters(db: AsyncSession, batch_id: str) -> None:
     """Recompute counters + status from the child rows.
@@ -101,19 +103,19 @@ async def refresh_batch_counters(db: AsyncSession, batch_id: str) -> None:
 
     # --- started_at: first time we see in_progress or completed ---
     if batch.started_at is None and (
-            counts["in_progress"] > 0 or counts["completed"] > 0
+        counts["in_progress"] > 0 or counts["completed"] > 0
     ):
-        batch.started_at = datetime.now(timezone.utc)
+        batch.started_at = datetime.now(UTC)
 
     # --- completed_at: when fully terminal ---
-    if batch.status in (
-            BatchStatus.COMPLETED,
-            BatchStatus.PARTIALLY_FAILED,
-            BatchStatus.FAILED,
-            BatchStatus.CANCELLED,
-    ):
-        if batch.completed_at is None:
-            batch.completed_at = datetime.now(timezone.utc)
+    is_terminal = batch.status in (
+        BatchStatus.COMPLETED,
+        BatchStatus.PARTIALLY_FAILED,
+        BatchStatus.FAILED,
+        BatchStatus.CANCELLED,
+    )
+    if is_terminal and batch.completed_at is None:
+        batch.completed_at = datetime.now(UTC)
 
     await db.flush()
 
@@ -139,53 +141,62 @@ def _derive_status(batch: Batch, counts: dict) -> BatchStatus:
 # PER-KIND COUNTERS
 # =========================================================
 
+
 async def _count_documents(db: AsyncSession, batch_id: str) -> dict:
-    stmt = select(DocumentOCRJob.status).where(
-        DocumentOCRJob.batch_id == batch_id
-    )
+    stmt = select(DocumentOCRJob.status).where(DocumentOCRJob.batch_id == batch_id)
     rows = (await db.scalars(stmt)).all()
-    return _tally(rows, {
-        "pending": {DocumentOCRStatus.PENDING},
-        "in_progress": {DocumentOCRStatus.EXTRACTING, DocumentOCRStatus.STRUCTURING},
-        "completed": {DocumentOCRStatus.COMPLETED},
-        "failed": {DocumentOCRStatus.FAILED},
-    })
+    return _tally(
+        rows,
+        {
+            "pending": {DocumentOCRStatus.PENDING},
+            "in_progress": {
+                DocumentOCRStatus.EXTRACTING,
+                DocumentOCRStatus.STRUCTURING,
+            },
+            "completed": {DocumentOCRStatus.COMPLETED},
+            "failed": {DocumentOCRStatus.FAILED},
+        },
+    )
 
 
 async def _count_images(db: AsyncSession, batch_id: str) -> dict:
-    stmt = select(ImageOCRJob.status).where(
-        ImageOCRJob.batch_id == batch_id
-    )
+    stmt = select(ImageOCRJob.status).where(ImageOCRJob.batch_id == batch_id)
     rows = (await db.scalars(stmt)).all()
-    return _tally(rows, {
-        "pending": {ImageOCRStatus.PENDING},
-        "in_progress": {ImageOCRStatus.PROCESSING},
-        "completed": {ImageOCRStatus.COMPLETED},
-        "failed": {ImageOCRStatus.FAILED},
-    })
+    return _tally(
+        rows,
+        {
+            "pending": {ImageOCRStatus.PENDING},
+            "in_progress": {ImageOCRStatus.PROCESSING},
+            "completed": {ImageOCRStatus.COMPLETED},
+            "failed": {ImageOCRStatus.FAILED},
+        },
+    )
 
 
 async def _count_extractions(db: AsyncSession, batch_id: str) -> dict:
     stmt = select(Extraction.status).where(Extraction.batch_id == batch_id)
     rows = (await db.scalars(stmt)).all()
-    return _tally(rows, {
-        "pending": {ExtractionStatus.PENDING},
-        "in_progress": {
-            ExtractionStatus.OCR_RUNNING,
-            ExtractionStatus.EXTRACTING,
+    return _tally(
+        rows,
+        {
+            "pending": {ExtractionStatus.PENDING},
+            "in_progress": {
+                ExtractionStatus.OCR_RUNNING,
+                ExtractionStatus.EXTRACTING,
+            },
+            # needs_review and completed both count as "done" from a batch
+            # progress perspective. The batch is not "failed" just because
+            # some fields need review.
+            "completed": {
+                ExtractionStatus.COMPLETED,
+                ExtractionStatus.NEEDS_REVIEW,
+            },
+            "failed": {
+                ExtractionStatus.FAILED,
+                ExtractionStatus.BLURRY,
+            },
         },
-        # needs_review and completed both count as "done" from a batch
-        # progress perspective. The batch is not "failed" just because
-        # some fields need review.
-        "completed": {
-            ExtractionStatus.COMPLETED,
-            ExtractionStatus.NEEDS_REVIEW,
-        },
-        "failed": {
-            ExtractionStatus.FAILED,
-            ExtractionStatus.BLURRY,
-        },
-    })
+    )
 
 
 def _tally(statuses, groups: dict) -> dict:
@@ -200,4 +211,5 @@ def _tally(statuses, groups: dict) -> dict:
 
 def _new_id() -> str:
     import uuid
+
     return str(uuid.uuid4())

@@ -57,16 +57,17 @@ router = APIRouter(tags=["Analysis"])
 # DOCUMENT — create
 # =========================================================
 
+
 @router.post(
     "/documents/{job_id}/analyze",
     response_model=AnalysisAccepted,
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def create_document_analysis(
-        job_id: str,
-        data: DocumentAnalyzeRequest,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    job_id: str,
+    data: DocumentAnalyzeRequest,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> AnalysisAccepted:
     # --- parent job must exist, belong to caller, be completed --------
     job = await _get_document_job_scoped(db, job_id, user)
@@ -110,14 +111,15 @@ async def create_document_analysis(
 # DOCUMENT — latest analysis
 # =========================================================
 
+
 @router.get(
     "/documents/{job_id}/analysis",
     response_model=DocumentAnalysisOut,
 )
 async def get_latest_document_analysis(
-        job_id: str,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    job_id: str,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> DocumentAnalysisOut:
     # scope check via parent job
     await _get_document_job_scoped(db, job_id, user)
@@ -138,17 +140,18 @@ async def get_latest_document_analysis(
 # DOCUMENT — analysis history
 # =========================================================
 
+
 @router.get(
     "/documents/{job_id}/analyses",
     response_model=PaginatedResponse[DocumentAnalysisListItem],
 )
 async def list_document_analyses(
-        job_id: str,
-        page: int = Query(1, ge=1),
-        items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
-        analysis_status: str | None = Query(None, alias="status"),
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    job_id: str,
+    page: int = Query(1, ge=1),
+    items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
+    analysis_status: str | None = Query(None, alias="status"),
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[DocumentAnalysisListItem]:
     await _get_document_job_scoped(db, job_id, user)
 
@@ -182,18 +185,17 @@ async def list_document_analyses(
 # DOCUMENT — direct lookup by analysis_id
 # =========================================================
 
+
 @router.get(
     "/document-analyses/{analysis_id}",
     response_model=DocumentAnalysisOut,
 )
 async def get_document_analysis_by_id(
-        analysis_id: str,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    analysis_id: str,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> DocumentAnalysisOut:
-    stmt = select(DocumentAnalysis).where(
-        DocumentAnalysis.analysis_id == analysis_id
-    )
+    stmt = select(DocumentAnalysis).where(DocumentAnalysis.analysis_id == analysis_id)
     if user.role != "SUPER_ADMIN":
         stmt = stmt.where(DocumentAnalysis.admin_id == user.admin_id)
 
@@ -207,16 +209,17 @@ async def get_document_analysis_by_id(
 # IMAGE — create
 # =========================================================
 
+
 @router.post(
     "/images/{job_id}/analyze",
     response_model=AnalysisAccepted,
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def create_image_analysis(
-        job_id: str,
-        data: ImageAnalyzeRequest,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    job_id: str,
+    data: ImageAnalyzeRequest,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> AnalysisAccepted:
     job = await _get_image_job_scoped(db, job_id, user)
 
@@ -249,14 +252,15 @@ async def create_image_analysis(
 # IMAGE — latest analysis
 # =========================================================
 
+
 @router.get(
     "/images/{job_id}/analysis",
     response_model=ImageAnalysisOut,
 )
 async def get_latest_image_analysis(
-        job_id: str,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    job_id: str,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> ImageAnalysisOut:
     await _get_image_job_scoped(db, job_id, user)
 
@@ -276,17 +280,18 @@ async def get_latest_image_analysis(
 # IMAGE — analysis history
 # =========================================================
 
+
 @router.get(
     "/images/{job_id}/analyses",
     response_model=PaginatedResponse[ImageAnalysisListItem],
 )
 async def list_image_analyses(
-        job_id: str,
-        page: int = Query(1, ge=1),
-        items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
-        analysis_status: str | None = Query(None, alias="status"),
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    job_id: str,
+    page: int = Query(1, ge=1),
+    items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
+    analysis_status: str | None = Query(None, alias="status"),
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[ImageAnalysisListItem]:
     await _get_image_job_scoped(db, job_id, user)
 
@@ -304,9 +309,7 @@ async def list_image_analyses(
     total = (await db.scalar(count_stmt)) or 0
 
     stmt = (
-        base.order_by(ImageAnalysis.created_at.desc())
-        .limit(p.limit)
-        .offset(p.offset)
+        base.order_by(ImageAnalysis.created_at.desc()).limit(p.limit).offset(p.offset)
     )
     rows = list((await db.scalars(stmt)).all())
 
@@ -320,18 +323,17 @@ async def list_image_analyses(
 # IMAGE — direct lookup by analysis_id
 # =========================================================
 
+
 @router.get(
     "/image-analyses/{analysis_id}",
     response_model=ImageAnalysisOut,
 )
 async def get_image_analysis_by_id(
-        analysis_id: str,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    analysis_id: str,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> ImageAnalysisOut:
-    stmt = select(ImageAnalysis).where(
-        ImageAnalysis.analysis_id == analysis_id
-    )
+    stmt = select(ImageAnalysis).where(ImageAnalysis.analysis_id == analysis_id)
     if user.role != "SUPER_ADMIN":
         stmt = stmt.where(ImageAnalysis.admin_id == user.admin_id)
 
@@ -345,8 +347,11 @@ async def get_image_analysis_by_id(
 # HELPERS
 # =========================================================
 
+
 async def _get_document_job_scoped(
-        db: AsyncSession, job_id: str, user: CurrentUser,
+    db: AsyncSession,
+    job_id: str,
+    user: CurrentUser,
 ) -> DocumentOCRJob:
     stmt = select(DocumentOCRJob).where(DocumentOCRJob.job_id == job_id)
     if user.role != "SUPER_ADMIN":
@@ -358,7 +363,9 @@ async def _get_document_job_scoped(
 
 
 async def _get_image_job_scoped(
-        db: AsyncSession, job_id: str, user: CurrentUser,
+    db: AsyncSession,
+    job_id: str,
+    user: CurrentUser,
 ) -> ImageOCRJob:
     stmt = select(ImageOCRJob).where(ImageOCRJob.job_id == job_id)
     if user.role != "SUPER_ADMIN":

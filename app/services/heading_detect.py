@@ -29,9 +29,11 @@ logger = logging.getLogger(__name__)
 # OUTPUT SHAPE
 # =========================================================
 
+
 @dataclass
 class HeadingHint:
     """A line that looks like a heading."""
+
     text: str
     page: int
     level: int  # 1..6
@@ -43,6 +45,7 @@ class HeadingHint:
 # =========================================================
 # PUBLIC ENTRY POINT
 # =========================================================
+
 
 def detect_headings(extracted: ExtractedText) -> list[HeadingHint]:
     """Detect headings in an extracted document.
@@ -67,7 +70,8 @@ def detect_headings(extracted: ExtractedText) -> list[HeadingHint]:
 
     logger.info(
         "detect_headings: %d hints from %d lines (body_size=%s)",
-        len(hints), len(lines),
+        len(hints),
+        len(lines),
         f"{body_size:.1f}" if body_size else "n/a",
     )
     return hints
@@ -77,11 +81,12 @@ def detect_headings(extracted: ExtractedText) -> list[HeadingHint]:
 # CLASSIFICATION — one line at a time
 # =========================================================
 
+
 def _classify_line(
-        idx: int,
-        line: Line,
-        body_size: float | None,
-        indent_floor: float | None,
+    idx: int,
+    line: Line,
+    body_size: float | None,
+    indent_floor: float | None,
 ) -> HeadingHint | None:
     """Return a HeadingHint if this line looks like a heading, else None."""
     text = line.text.strip()
@@ -98,13 +103,21 @@ def _classify_line(
         if style_lower.startswith("heading"):
             level = _level_from_style(style_lower)
             return HeadingHint(
-                text=text, page=line.page, level=level,
-                confidence=0.95, source="style", line_index=idx,
+                text=text,
+                page=line.page,
+                level=level,
+                confidence=0.95,
+                source="style",
+                line_index=idx,
             )
         if style_lower == "title":
             return HeadingHint(
-                text=text, page=line.page, level=1,
-                confidence=0.95, source="style", line_index=idx,
+                text=text,
+                page=line.page,
+                level=1,
+                confidence=0.95,
+                source="style",
+                line_index=idx,
             )
 
     # --- signal 2: numbered pattern in the text ---
@@ -113,16 +126,24 @@ def _classify_line(
         # Slightly lower confidence if line is longish
         confidence = 0.85 if len(text) < 100 else 0.65
         return HeadingHint(
-            text=text, page=line.page, level=numbered_level,
-            confidence=confidence, source="regex_numbered", line_index=idx,
+            text=text,
+            page=line.page,
+            level=numbered_level,
+            confidence=confidence,
+            source="regex_numbered",
+            line_index=idx,
         )
 
     # --- signal 3: keyword patterns ---
     keyword_level = _level_from_keyword(text)
     if keyword_level is not None:
         return HeadingHint(
-            text=text, page=line.page, level=keyword_level,
-            confidence=0.8, source="regex_keyword", line_index=idx,
+            text=text,
+            page=line.page,
+            level=keyword_level,
+            confidence=0.8,
+            source="regex_keyword",
+            line_index=idx,
         )
 
     # --- signal 4: font size relative to body ---
@@ -136,43 +157,55 @@ def _classify_line(
             else:
                 level, confidence = 3, 0.7
             return HeadingHint(
-                text=text, page=line.page, level=level,
-                confidence=confidence, source="font_size", line_index=idx,
+                text=text,
+                page=line.page,
+                level=level,
+                confidence=confidence,
+                source="font_size",
+                line_index=idx,
             )
 
     # --- signal 5: bold + short + no trailing punctuation ---
     if (
-            line.bold
-            and len(text) < 100
-            and not text.endswith((".", "!", "?", ":", ";"))
-            and not text.islower()
+        line.bold
+        and len(text) < 100
+        and not text.endswith((".", "!", "?", ":", ";"))
+        and not text.islower()
     ):
         return HeadingHint(
-            text=text, page=line.page, level=2,
-            confidence=0.6, source="bold_short", line_index=idx,
+            text=text,
+            page=line.page,
+            level=2,
+            confidence=0.6,
+            source="bold_short",
+            line_index=idx,
         )
 
     # --- signal 6: ALL CAPS line, short, no trailing punctuation ---
-    if (
-            _is_mostly_caps(text)
-            and len(text) < 80
-            and not text.endswith((".", "!", "?"))
-    ):
+    if _is_mostly_caps(text) and len(text) < 80 and not text.endswith((".", "!", "?")):
         return HeadingHint(
-            text=text, page=line.page, level=2,
-            confidence=0.55, source="all_caps", line_index=idx,
+            text=text,
+            page=line.page,
+            level=2,
+            confidence=0.55,
+            source="all_caps",
+            line_index=idx,
         )
 
     # --- signal 7: indented relative to body + short ---
     if (
-            indent_floor is not None
-            and line.bbox is not None
-            and len(text) < 80
-            and line.bbox[0] > indent_floor + 10
+        indent_floor is not None
+        and line.bbox is not None
+        and len(text) < 80
+        and line.bbox[0] > indent_floor + 10
     ):
         return HeadingHint(
-            text=text, page=line.page, level=3,
-            confidence=0.5, source="indent", line_index=idx,
+            text=text,
+            page=line.page,
+            level=3,
+            confidence=0.5,
+            source="indent",
+            line_index=idx,
         )
 
     return None
@@ -228,6 +261,7 @@ def _is_mostly_caps(text: str) -> bool:
 # NUMBERED-LINE QUALITY CHECK (guards against list items)
 # =========================================================
 
+
 def _looks_like_heading_text(text: str) -> bool:
     """True if a numbered line reads like a heading, not a list item.
 
@@ -246,10 +280,7 @@ def _looks_like_heading_text(text: str) -> bool:
         return True
 
     # No trailing sentence-ending punctuation
-    if not stripped.endswith((".", "!", "?", ";")):
-        return True
-
-    return False
+    return not stripped.endswith((".", "!", "?", ";"))
 
 
 def _is_title_case(text: str) -> bool:
@@ -273,12 +304,10 @@ def _is_title_case(text: str) -> bool:
 # STATISTICAL HELPERS
 # =========================================================
 
+
 def _estimate_body_font_size(lines: list[Line]) -> float | None:
     """Median font size among lines long enough to be body text."""
-    long_sizes = [
-        line.size for line in lines
-        if line.size and len(line.text) > 60
-    ]
+    long_sizes = [line.size for line in lines if line.size and len(line.text) > 60]
     if len(long_sizes) >= 5:
         return statistics.median(long_sizes)
 
@@ -290,10 +319,7 @@ def _estimate_body_font_size(lines: list[Line]) -> float | None:
 
 def _estimate_indent_floor(lines: list[Line]) -> float | None:
     """Leftmost x-coordinate among body lines."""
-    lefts = [
-        line.bbox[0] for line in lines
-        if line.bbox and len(line.text) > 40
-    ]
+    lefts = [line.bbox[0] for line in lines if line.bbox and len(line.text) > 40]
     if not lefts:
         return None
     return min(lefts)

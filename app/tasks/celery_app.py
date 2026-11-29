@@ -14,15 +14,12 @@ celery_app.conf.update(
     accept_content=["json"],
     timezone="UTC",
     enable_utc=True,
-
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     task_time_limit=600,
     task_soft_time_limit=540,
-
     task_default_retry_delay=10,
     task_default_max_retries=3,
-
     task_always_eager=settings.CELERY_TASK_ALWAYS_EAGER,
     task_eager_propagates=True,
 )
@@ -36,10 +33,9 @@ celery_app.set_default()
 # celery_app from this file (no circular import at task
 # registration time).
 # ---------------------------------------------------------
-import app.tasks.ocr_tasks        # noqa: E402,F401
-import app.tasks.workflow_tasks   # noqa: E402,F401
-import app.tasks.document_tasks   # noqa: E402,F401
-import app.tasks.image_tasks   # noqa: E402,F401
-import app.tasks.analysis_tasks   # noqa: E402,F401
-import app.tasks.extraction_tasks   # noqa: E402,F401
-
+import app.tasks.analysis_tasks
+import app.tasks.document_tasks
+import app.tasks.extraction_tasks
+import app.tasks.image_tasks
+import app.tasks.ocr_tasks
+import app.tasks.workflow_tasks  # noqa: F401

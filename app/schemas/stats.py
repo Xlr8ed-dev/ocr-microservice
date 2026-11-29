@@ -22,29 +22,36 @@ class StatusCountItem(BaseModel):
 class StatsOverviewOut(BaseModel):
     # Headline numbers
     total_extractions: int = Field(
-        ..., description="Total extractions for this user's scope",
+        ...,
+        description="Total extractions for this user's scope",
     )
     total_this_month: int = Field(
-        ..., description="Total extractions in the current calendar month",
+        ...,
+        description="Total extractions in the current calendar month",
     )
     needs_review_count: int = Field(
-        ..., description="Extractions with review_needed=true",
+        ...,
+        description="Extractions with review_needed=true",
     )
     failed_count: int = Field(
-        ..., description="Extractions in status=failed",
+        ...,
+        description="Extractions in status=failed",
     )
     in_progress_count: int = Field(
-        ..., description="Extractions in pending/ocr_running/extracting",
+        ...,
+        description="Extractions in pending/ocr_running/extracting",
     )
 
     # Breakdowns
     by_status: list[StatusCountItem]
     by_template: list[TemplateUsageItem] = Field(
-        ..., description="Top templates by usage (up to 10)",
+        ...,
+        description="Top templates by usage (up to 10)",
     )
 
 
 class NeedsReviewCountOut(BaseModel):
     count: int = Field(
-        ..., description="Number of extractions with review_needed=true",
+        ...,
+        description="Number of extractions with review_needed=true",
     )

@@ -23,8 +23,8 @@ import httpx
 from app.clients.http import clients
 from app.config import settings
 from app.schemas.auth import (
-    AuthUserProfile,
     AuthUserMeResponse,
+    AuthUserProfile,
     auth_me_to_profile,
 )
 
@@ -87,14 +87,11 @@ async def get_current_user(
         raise AuthServiceUnauthorized("Invalid or expired token")
 
     if response.status_code >= 500:
-        raise AuthServiceError(
-            f"Auth service returned {response.status_code}"
-        )
+        raise AuthServiceError(f"Auth service returned {response.status_code}")
 
     if response.status_code != 200:
         raise AuthServiceError(
-            f"Auth service returned {response.status_code}: "
-            f"{response.text[:300]}"
+            f"Auth service returned {response.status_code}: " f"{response.text[:300]}"
         )
 
     try:

@@ -17,7 +17,6 @@ from app.schemas.workflow import WorkflowRunOut
 from app.services import visitor_service
 from app.utils.pagination import DEFAULT_PAGE_SIZE, build_meta, parse_page
 
-
 router = APIRouter(prefix="/visitors", tags=["Visitors"])
 
 
@@ -35,7 +34,10 @@ async def create_visitor(
     flow_def = get_flow(data.flow.name if data.flow else None)
 
     visitor, run = await visitor_service.create_visitor(
-        db, user, data, flow_def,
+        db,
+        user,
+        data,
+        flow_def,
     )
 
     return VisitorAccepted(
@@ -51,14 +53,18 @@ async def list_visitors(
     items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
     event_id: int | None = Query(None),
     agent_id: int | None = Query(None),
-    query: str | None = Query(None, description="Search name / phone / email / company"),
+    query: str | None = Query(
+        None, description="Search name / phone / email / company"
+    ),
     include_deleted: bool = Query(False),
     user: CurrentUser = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[VisitorListOut]:
     p = parse_page(page, items)
     rows, total = await visitor_service.list_visitors(
-        db, user, p,
+        db,
+        user,
+        p,
         event_id=event_id,
         agent_id=agent_id,
         query=query,
@@ -98,7 +104,6 @@ async def delete_visitor(
     db: AsyncSession = Depends(get_db),
 ) -> None:
     await visitor_service.delete_visitor(db, user, txn_id)
-    return None
 
 
 @router.get("/{txn_id}/duplicates", response_model=DuplicateInfo)

@@ -31,10 +31,11 @@ DEFAULT_DOCUMENT_CATEGORIES: list[str] = [
 # DOCUMENT ANALYSIS — SYSTEM PROMPT
 # =========================================================
 
+
 def build_document_system_prompt(
-        *,
-        categories: list[str],
-        max_words: int,
+    *,
+    categories: list[str],
+    max_words: int,
 ) -> str:
     """System prompt for the combined document summarize + classify call.
 
@@ -91,10 +92,11 @@ DOCUMENT_ANALYSIS_SCHEMA: dict = {
 # IMAGE ANALYSIS — SYSTEM PROMPT
 # =========================================================
 
+
 def build_image_system_prompt(
-        *,
-        image_type: str,
-        max_words: int,
+    *,
+    image_type: str,
+    max_words: int,
 ) -> str:
     """System prompt for image summarization.
 
@@ -132,29 +134,25 @@ IMAGE_ANALYSIS_SCHEMA: dict = {
 # USER PROMPT BUILDERS
 # =========================================================
 
+
 def build_document_user_prompt(
-        *,
-        title: str | None,
-        digest: str,
+    *,
+    title: str | None,
+    digest: str,
 ) -> str:
     """User prompt for document analysis."""
     safe_title = (title or "Untitled").strip()
-    return (
-        f"Title: {safe_title}\n\n"
-        "Document content:\n"
-        "---\n"
-        f"{digest}\n"
-        "---"
-    )
+    return f"Title: {safe_title}\n\n" "Document content:\n" "---\n" f"{digest}\n" "---"
 
 
 def build_image_user_prompt(
-        *,
-        image_type: str,
-        output_json: dict,
+    *,
+    image_type: str,
+    output_json: dict,
 ) -> str:
     """User prompt for image analysis."""
     import json
+
     return (
         f"Image type: {image_type}\n\n"
         "Extracted JSON:\n"
@@ -168,13 +166,14 @@ def build_image_user_prompt(
 # PAYLOAD BUILDERS
 # =========================================================
 
+
 def build_document_analysis_payload(
-        *,
-        title: str | None,
-        digest: str,
-        categories: list[str],
-        max_words: int,
-        model: str = "gpt-4o-mini",
+    *,
+    title: str | None,
+    digest: str,
+    categories: list[str],
+    max_words: int,
+    model: str = "gpt-4o-mini",
 ) -> dict:
     """Assemble the /chat/completion request body for a document analysis."""
     return {
@@ -205,11 +204,11 @@ def build_document_analysis_payload(
 
 
 def build_image_analysis_payload(
-        *,
-        image_type: str,
-        output_json: dict,
-        max_words: int,
-        model: str = "gpt-4o-mini",
+    *,
+    image_type: str,
+    output_json: dict,
+    max_words: int,
+    model: str = "gpt-4o-mini",
 ) -> dict:
     """Assemble the /chat/completion request body for an image analysis."""
     return {

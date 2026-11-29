@@ -11,6 +11,7 @@ import logging
 import os
 import tempfile
 
+import anyio
 import httpx
 import pytesseract
 from PIL import Image
@@ -36,6 +37,7 @@ if settings.TESSERACT_CMD:
 # PUBLIC FUNCTION
 # =========================================================
 
+
 async def is_blurry(image_url: str) -> tuple[bool, float]:
     """Download the image and check Tesseract's confidence.
 
@@ -54,7 +56,7 @@ async def is_blurry(image_url: str) -> tuple[bool, float]:
 
         try:
             img = Image.open(tmp_path)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - a failed check must not stop OCR
             logger.warning("blurry_check: cannot open image: %s", exc)
             return False, 1.0
 
@@ -63,7 +65,7 @@ async def is_blurry(image_url: str) -> tuple[bool, float]:
                 img,
                 output_type=pytesseract.Output.DICT,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - a failed check must not stop OCR
             logger.warning("blurry_check: Tesseract failed: %s", exc)
             return False, 1.0
 
@@ -71,7 +73,7 @@ async def is_blurry(image_url: str) -> tuple[bool, float]:
         for c in data.get("conf", []):
             try:
                 c_float = float(c)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             # Tesseract returns -1 for "no confidence" — ignore those
             if c_float >= 0:
@@ -84,7 +86,9 @@ async def is_blurry(image_url: str) -> tuple[bool, float]:
         avg = sum(confidences) / len(confidences)
         logger.info(
             "blurry_check: url=%s avg_conf=%.3f (n=%d)",
-            image_url, avg, len(confidences),
+            image_url,
+            avg,
+            len(confidences),
         )
         return avg < BLURRY_THRESHOLD, avg
 
@@ -100,20 +104,23 @@ async def is_blurry(image_url: str) -> tuple[bool, float]:
 # HELPERS
 # =========================================================
 
+
 async def _download(url: str) -> str:
     """Stream the file to a temp path, return the path."""
     url = normalize_download_url(url)
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".img")
-    tmp_path = tmp.name
-    tmp.close()
+    # Only create the empty file here. It is filled during the download below.
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".img") as tmp:
+        tmp_path = tmp.name
 
     try:
-        async with httpx.AsyncClient(timeout=DOWNLOAD_TIMEOUT) as client:
-            async with client.stream("GET", url) as response:
-                response.raise_for_status()
-                with open(tmp_path, "wb") as f:
-                    async for chunk in response.aiter_bytes(chunk_size=64 * 1024):
-                        f.write(chunk)
+        async with (
+            httpx.AsyncClient(timeout=DOWNLOAD_TIMEOUT) as client,
+            client.stream("GET", url) as response,
+        ):
+            response.raise_for_status()
+            async with await anyio.open_file(tmp_path, "wb") as f:
+                async for chunk in response.aiter_bytes(chunk_size=64 * 1024):
+                    await f.write(chunk)
     except httpx.HTTPError as exc:
         try:
             os.unlink(tmp_path)

@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class WorkflowStepInfo(BaseModel):
     name: str
-    status: str                   # pending | running | completed | failed | skipped
+    status: str  # pending | running | completed | failed | skipped
     result: dict | None = None
     error: str | None = None
 
@@ -18,7 +18,7 @@ class WorkflowRunOut(BaseModel):
     admin_id: int
     user_id: int
     flow_name: str
-    status: str                   # pending | running | completed | partial | failed
+    status: str  # pending | running | completed | partial | failed
     current_step: str | None = None
     steps: dict = Field(default_factory=dict)
     error: str | None = None

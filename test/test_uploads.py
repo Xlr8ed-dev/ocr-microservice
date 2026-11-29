@@ -112,9 +112,17 @@ def test_mixed_aliases_in_one_batch():
     request = PresignRequest.model_validate(
         {
             "files": [
-                {"file_name": "a.pdf", "content_type": "application/pdf", "file_size": 1},
+                {
+                    "file_name": "a.pdf",
+                    "content_type": "application/pdf",
+                    "file_size": 1,
+                },
                 {"file_name": "b.pdf", "content_type": "application/pdf", "size": 2},
-                {"file_name": "c.pdf", "content_type": "application/pdf", "size_bytes": 3},
+                {
+                    "file_name": "c.pdf",
+                    "content_type": "application/pdf",
+                    "size_bytes": 3,
+                },
             ]
         }
     )

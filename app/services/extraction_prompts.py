@@ -8,12 +8,10 @@ Two variants:
 Both use the same field schema from the template.
 """
 
-import json
-
-
 # =========================================================
 # IMAGE EXTRACTION
 # =========================================================
+
 
 def build_image_system_prompt(
     *,
@@ -27,8 +25,7 @@ def build_image_system_prompt(
     """
     field_lines = "\n".join(
         f'  - "{f["key"]}" ({f["type"]}{", required" if f.get("required") else ""}): '
-        f'{f["label"]}'
-        + (f' — {f["description"]}' if f.get("description") else "")
+        f'{f["label"]}' + (f' — {f["description"]}' if f.get("description") else "")
         for f in fields
     )
 
@@ -66,7 +63,9 @@ def build_image_response_schema(fields: list[dict]) -> dict:
         field_props[f["key"]] = {
             "type": "object",
             "properties": {
-                "value": {"type": ["string", "number", "boolean", "array", "object", "null"]},
+                "value": {
+                    "type": ["string", "number", "boolean", "array", "object", "null"]
+                },
                 "confidence": {"type": "number", "minimum": 0, "maximum": 1},
             },
             "required": ["value", "confidence"],
@@ -83,6 +82,7 @@ def build_image_response_schema(fields: list[dict]) -> dict:
 # DOCUMENT EXTRACTION
 # =========================================================
 
+
 def build_document_system_prompt(
     *,
     template_name: str,
@@ -96,8 +96,7 @@ def build_document_system_prompt(
     """
     field_lines = "\n".join(
         f'  - "{f["key"]}" ({f["type"]}{", required" if f.get("required") else ""}): '
-        f'{f["label"]}'
-        + (f' — {f["description"]}' if f.get("description") else "")
+        f'{f["label"]}' + (f' — {f["description"]}' if f.get("description") else "")
         for f in fields
     )
 
@@ -122,12 +121,7 @@ RULES:
 
 
 def build_document_user_prompt(*, document_text: str) -> str:
-    return (
-        "Document content:\n"
-        "---\n"
-        f"{document_text}\n"
-        "---"
-    )
+    return "Document content:\n" "---\n" f"{document_text}\n" "---"
 
 
 def build_document_response_schema(fields: list[dict]) -> dict:
@@ -138,6 +132,7 @@ def build_document_response_schema(fields: list[dict]) -> dict:
 # =========================================================
 # PAYLOAD BUILDERS
 # =========================================================
+
 
 def build_image_extraction_payload(
     *,
@@ -152,14 +147,16 @@ def build_image_extraction_payload(
         "messages": [
             {
                 "role": "system",
-                "content": [{
-                    "type": "text",
-                    "text": build_image_system_prompt(
-                        template_name=template_name,
-                        template_description=template_description,
-                        fields=fields,
-                    ),
-                }],
+                "content": [
+                    {
+                        "type": "text",
+                        "text": build_image_system_prompt(
+                            template_name=template_name,
+                            template_description=template_description,
+                            fields=fields,
+                        ),
+                    }
+                ],
             },
             {
                 "role": "user",
@@ -224,6 +221,7 @@ def build_document_extraction_payload(
 # POST-PROCESSING
 # =========================================================
 
+
 def parse_extraction_result(raw_data: dict, fields: list[dict]) -> dict[str, dict]:
     """Normalize the AI response into {key: {value, confidence}}.
 
@@ -238,7 +236,7 @@ def parse_extraction_result(raw_data: dict, fields: list[dict]) -> dict[str, dic
             value = entry.get("value")
             try:
                 confidence = float(entry.get("confidence", 0.0))
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 confidence = 0.0
             confidence = max(0.0, min(1.0, confidence))
         else:
@@ -263,8 +261,5 @@ def compute_min_confidence(
         # No required fields — use all fields
         required_keys = [f["key"] for f in fields]
 
-    values = [
-        result.get(k, {}).get("confidence", 0.0)
-        for k in required_keys
-    ]
+    values = [result.get(k, {}).get("confidence", 0.0) for k in required_keys]
     return min(values) if values else 0.0

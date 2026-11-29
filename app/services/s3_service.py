@@ -9,7 +9,6 @@ from botocore.exceptions import ClientError
 
 from app.config import settings
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -38,6 +37,7 @@ def get_s3_client():
 # =========================================================
 # KEYS & URLS
 # =========================================================
+
 
 def build_file_key(admin_id: int, file_name: str) -> str:
     ext = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else "bin"
@@ -74,6 +74,7 @@ def is_admin_owner_of_key(admin_id: int, file_key: str) -> bool:
 # =========================================================
 # PRESIGNED POST (UPLOAD)
 # =========================================================
+
 
 def generate_presigned_post(
     admin_id: int,
@@ -118,6 +119,7 @@ def generate_presigned_post(
 # =========================================================
 # PRESIGNED GET (DOWNLOAD)
 # =========================================================
+
 
 def generate_presigned_get(file_key: str, expires_in: int = 900) -> str:
     s3 = get_s3_client()

@@ -15,10 +15,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.batch import FileInput
 
-
 # =========================================================
 # RESULT SHAPE (per field)
 # =========================================================
+
 
 class ExtractionResultField(BaseModel):
     """One extracted field's value + confidence.
@@ -39,6 +39,7 @@ class ExtractionResultField(BaseModel):
 # CREATE REQUEST
 # =========================================================
 
+
 class ExtractionBatchCreateRequest(BaseModel):
     """Create a batch of template extractions. 1 to 30 files.
 
@@ -46,6 +47,7 @@ class ExtractionBatchCreateRequest(BaseModel):
     (all document types OR all image types). Mixed PDF + JPG in one
     batch is rejected — the template needs a consistent processing path.
     """
+
     template_id: str = Field(..., description="Template id from GET /templates")
     files: list[FileInput] = Field(
         ...,
@@ -69,6 +71,7 @@ class ExtractionBatchCreateRequest(BaseModel):
 # =========================================================
 # DETAIL
 # =========================================================
+
 
 class ExtractionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -110,6 +113,7 @@ class ExtractionOut(BaseModel):
 
 class ExtractionFieldEdit(BaseModel):
     """One field being edited."""
+
     key: str = Field(..., description="Field key from the template, e.g. 'full_name'")
     value: Any = Field(..., description="New value for the field")
 
@@ -120,6 +124,7 @@ class ExtractionPatchRequest(BaseModel):
     Only fields that exist in the template's `fields` list can be edited.
     Keys not in the template are rejected with 400.
     """
+
     fields: list[ExtractionFieldEdit] = Field(
         ...,
         min_length=1,
@@ -130,6 +135,7 @@ class ExtractionPatchRequest(BaseModel):
 # =========================================================
 # LIST ITEM
 # =========================================================
+
 
 class ExtractionListItem(BaseModel):
     """Lightweight shape for the History screen."""

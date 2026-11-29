@@ -1,0 +1,33 @@
+# black and ruff run from the project's own environment, so their versions come
+# from uv.lock -- the same ones CI runs with `uv run black --check` and
+# `uv run ruff check`. They used to be pre-commit mirror repos pinned by `rev:`,
+# which drifted from the lockfile: black 24 in the hook and black 26 in the
+# project format multi-line strings differently, so the hook rewrote files that
+# CI then rejected. Upgrading either tool is now just `uv lock --upgrade-package`.
+#
+# `--frozen` uses uv.lock as written and never re-resolves it on a commit.
+# require_serial stops pre-commit from starting several `uv run`s at once, which
+# would only queue on the environment lock.
+repos:
+  - repo: local
+    hooks:
+      - id: black
+        name: black
+        entry: uv run --frozen black
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+
+      - id: ruff
+        name: ruff
+        entry: uv run --frozen ruff check --force-exclude --fix
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+
+      - id: forbid-dotenv-commit
+        name: forbid committing real .env files
+        entry: python3 .claude/hooks/forbid_dotenv_commit.py
+        language: system
+        pass_filenames: true
+        files: (^|/)\.env($|\.)

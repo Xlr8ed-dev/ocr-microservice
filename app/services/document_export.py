@@ -1,11 +1,13 @@
 """Convert document output blocks into downloadable formats."""
 
-from app.schemas.document import DocumentOutput
+from pydantic import ValidationError
 
+from app.schemas.document import DocumentOutput
 
 # =========================================================
 # MARKDOWN
 # =========================================================
+
 
 def render_blocks_as_markdown(output: dict) -> str:
     doc = _parse(output)
@@ -41,10 +43,7 @@ def _block_to_md(block) -> str:
             return ""
         header = "| " + " | ".join(block.columns) + " |"
         sep = "| " + " | ".join("---" for _ in block.columns) + " |"
-        rows = [
-            "| " + " | ".join(str(c) for c in row) + " |"
-            for row in block.rows
-        ]
+        rows = ["| " + " | ".join(str(c) for c in row) + " |" for row in block.rows]
         out = [header, sep, *rows]
         if block.caption:
             out.append("")
@@ -55,7 +54,9 @@ def _block_to_md(block) -> str:
         return "\n---\n"
 
     if t == "image":
-        return f"_[Image on page {block.page}: {block.description or 'no description'}]_"
+        return (
+            f"_[Image on page {block.page}: {block.description or 'no description'}]_"
+        )
 
     return ""
 
@@ -63,6 +64,7 @@ def _block_to_md(block) -> str:
 # =========================================================
 # PLAIN TEXT
 # =========================================================
+
 
 def render_blocks_as_text(output: dict) -> str:
     doc = _parse(output)
@@ -117,9 +119,10 @@ def _block_to_text(block) -> str:
 # HELPERS
 # =========================================================
 
+
 def _parse(output: dict) -> DocumentOutput:
     """Validate + normalize. Falls back to an empty output on error."""
     try:
         return DocumentOutput.model_validate(output)
-    except Exception:
+    except ValidationError:
         return DocumentOutput()

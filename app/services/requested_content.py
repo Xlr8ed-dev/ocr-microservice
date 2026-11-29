@@ -31,6 +31,7 @@ REQUESTED_VALUE_SCHEMA: dict[str, Any] = {
 # REQUEST NORMALISATION
 # =========================================================
 
+
 def normalize_requested_keys(keys: list[str] | None) -> list[str] | None:
     """Trim, drop blanks, de-duplicate (case-insensitive), preserve order."""
     if not keys:
@@ -54,9 +55,7 @@ def normalize_requested_keys(keys: list[str] | None) -> list[str] | None:
         out.append(key)
 
     if len(out) > MAX_REQUESTED_KEYS:
-        raise ValueError(
-            f"Too many requested keys (max {MAX_REQUESTED_KEYS})."
-        )
+        raise ValueError(f"Too many requested keys (max {MAX_REQUESTED_KEYS}).")
     return out or None
 
 
@@ -85,6 +84,7 @@ def has_requested_content(
 # =========================================================
 # PROMPT INJECTION
 # =========================================================
+
 
 def build_requested_instructions(
     *,
@@ -129,6 +129,7 @@ def build_requested_instructions(
 # RESPONSE SCHEMA
 # =========================================================
 
+
 def build_requested_response_schema(
     *,
     keys: list[str] | None,
@@ -165,6 +166,7 @@ def build_requested_response_schema(
 # =========================================================
 # RESULT NORMALISATION / MERGING
 # =========================================================
+
 
 def sanitize_requested_output(
     raw: Any,

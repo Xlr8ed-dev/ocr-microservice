@@ -23,11 +23,10 @@ Every status change also calls `refresh_batch_counters` so the parent
 Batch's aggregate counts stay accurate for the FE progress screen.
 """
 
-import asyncio
 import logging
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 
@@ -73,6 +72,7 @@ COST_PER_PAGE_INR = 1.0  # placeholder billing rate
 # CELERY TASK ENTRY
 # =========================================================
 
+
 @celery_app.task(
     bind=True,
     name="document.run_ocr",
@@ -93,6 +93,7 @@ def run_document_ocr(
 # =========================================================
 # MAIN PIPELINE
 # =========================================================
+
 
 async def _do_run_document_ocr(
     job_id: str,
@@ -117,13 +118,12 @@ async def _do_run_document_ocr(
                 return {"status": "not_found", "job_id": job_id}
 
             job.status = DocumentOCRStatus.EXTRACTING
-            job.started_at = datetime.now(timezone.utc)
+            job.started_at = datetime.now(UTC)
             job.progress = 5
             await db.commit()
 
             # Capture for later use outside the session
             source_url = job.source_url
-            admin_id = job.admin_id
             batch_id = job.batch_id
             requested_keys = job.requested_keys
             requested_prompt = job.requested_prompt
@@ -195,7 +195,9 @@ async def _do_run_document_ocr(
         for chunk in chunks:
             logger.info(
                 "document task chunk=%d/%d job=%s",
-                chunk.chunk_index + 1, chunk.chunk_total, job_id,
+                chunk.chunk_index + 1,
+                chunk.chunk_total,
+                job_id,
             )
             try:
                 result = await structure_chunk(
@@ -226,7 +228,9 @@ async def _do_run_document_ocr(
                 job = await db.scalar(
                     select(DocumentOCRJob).where(DocumentOCRJob.job_id == job_id)
                 )
-                job.progress = min(95, int(35 + progress_step * (chunk.chunk_index + 1)))
+                job.progress = min(
+                    95, int(35 + progress_step * (chunk.chunk_index + 1))
+                )
                 job.ai_calls = ai_calls
                 job.ai_tokens_in = ai_tokens_in
                 job.ai_tokens_out = ai_tokens_out
@@ -242,13 +246,15 @@ async def _do_run_document_ocr(
         # --- 7. Persist output + complete -------------------------------
         elapsed_ms = int((time.monotonic() - started) * 1000)
         metadata = merged.get("metadata") or {}
-        metadata.update({
-            "page_count": extracted.page_count,
-            "extraction_method": extracted.extraction_method,
-            "char_count": len(extracted.text),
-            "processing_time_ms": elapsed_ms,
-            "document_type": document_type,
-        })
+        metadata.update(
+            {
+                "page_count": extracted.page_count,
+                "extraction_method": extracted.extraction_method,
+                "char_count": len(extracted.text),
+                "processing_time_ms": elapsed_ms,
+                "document_type": document_type,
+            }
+        )
 
         output = {
             "title": merged.get("title"),
@@ -271,7 +277,7 @@ async def _do_run_document_ocr(
             job.output = output
             job.progress = 100
             job.status = DocumentOCRStatus.COMPLETED
-            job.completed_at = datetime.now(timezone.utc)
+            job.completed_at = datetime.now(UTC)
             job.cost_estimate = cost_estimate
             job.ai_calls = ai_calls
             job.ai_tokens_in = ai_tokens_in
@@ -283,8 +289,11 @@ async def _do_run_document_ocr(
 
         logger.info(
             "document task complete job=%s pages=%d chunks=%d blocks=%d ms=%d",
-            job_id, extracted.page_count, len(chunks),
-            len(output["blocks"]), elapsed_ms,
+            job_id,
+            extracted.page_count,
+            len(chunks),
+            len(output["blocks"]),
+            elapsed_ms,
         )
         return {
             "status": "completed",
@@ -301,6 +310,7 @@ async def _do_run_document_ocr(
 # FAILURE / EMPTY PATHS
 # =========================================================
 
+
 async def _fail(job_id: str, error: str) -> None:
     """Mark job FAILED with a truncated error message."""
     try:
@@ -311,7 +321,7 @@ async def _fail(job_id: str, error: str) -> None:
             if job:
                 job.status = DocumentOCRStatus.FAILED
                 job.error = error[:2000]
-                job.completed_at = datetime.now(timezone.utc)
+                job.completed_at = datetime.now(UTC)
                 batch_id = job.batch_id
                 await db.commit()
 
@@ -358,7 +368,7 @@ async def _complete_with_empty(
         job.output = output
         job.status = DocumentOCRStatus.COMPLETED
         job.progress = 100
-        job.completed_at = datetime.now(timezone.utc)
+        job.completed_at = datetime.now(UTC)
         await db.commit()
 
         await refresh_batch_counters(db, batch_id)
@@ -368,6 +378,7 @@ async def _complete_with_empty(
 # =========================================================
 # HELPERS
 # =========================================================
+
 
 def _map_extraction_method_to_file_type(method: str) -> DocumentFileType:
     """Map the extraction module's `extraction_method` string to our enum."""
@@ -386,6 +397,7 @@ def _map_extraction_method_to_file_type(method: str) -> DocumentFileType:
 # =========================================================
 # Task registration — expose the job uuid helper if needed by routers
 # =========================================================
+
 
 def new_job_id() -> str:
     return str(uuid.uuid4())

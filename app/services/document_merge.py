@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 # PUBLIC ENTRY POINT
 # =========================================================
 
+
 def merge_chunk_results(
     results: list[ChunkResult],
     *,
@@ -97,6 +98,7 @@ def merge_chunk_results(
 # =========================================================
 # HELPERS
 # =========================================================
+
 
 def _dedup_key(block: dict) -> tuple[str, str] | None:
     """Return a key we can compare for duplicate detection.

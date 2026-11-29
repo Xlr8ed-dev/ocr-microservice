@@ -10,13 +10,15 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
 # =========================================================
 # FIELD SCHEMA (as stored in Template.fields)
 # =========================================================
 
+
 class TemplateField(BaseModel):
-    key: str = Field(..., description="Machine-readable field identifier, e.g. 'full_name'")
+    key: str = Field(
+        ..., description="Machine-readable field identifier, e.g. 'full_name'"
+    )
     label: str = Field(..., description="Human-readable label, e.g. 'Full name'")
     type: str = Field(
         ...,
@@ -32,6 +34,7 @@ class TemplateField(BaseModel):
 # =========================================================
 # LIST ITEM (lightweight — used in GET /templates)
 # =========================================================
+
 
 class TemplateListItem(BaseModel):
     """List item for the Templates library screen.
@@ -54,6 +57,7 @@ class TemplateListItem(BaseModel):
 # DETAIL (full — used in GET /templates/{id})
 # =========================================================
 
+
 class TemplateOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -71,6 +75,7 @@ class TemplateOut(BaseModel):
 # =========================================================
 # CATEGORY TABS (used in GET /templates/categories)
 # =========================================================
+
 
 class TemplateCategoryOut(BaseModel):
     key: str

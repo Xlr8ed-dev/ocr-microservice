@@ -1,41 +1,52 @@
-from app.schemas.analysis import AnalysisAccepted, DocumentAnalyzeRequest, DocumentAnalysisOut, \
-    DocumentAnalysisListItem, ImageAnalyzeRequest, ImageAnalysisOut, ImageAnalysisListItem
-from app.schemas.batch import BatchCreatedResponse, BatchJobItem, BatchJobStatusItem, BatchListItem, BatchOut, FileInput
+from app.schemas.analysis import (
+    AnalysisAccepted,
+    DocumentAnalysisListItem,
+    DocumentAnalysisOut,
+    DocumentAnalyzeRequest,
+    ImageAnalysisListItem,
+    ImageAnalysisOut,
+    ImageAnalyzeRequest,
+)
+from app.schemas.auth import AuthUserProfile, CurrentUserOut
+from app.schemas.batch import (
+    BatchCreatedResponse,
+    BatchJobItem,
+    BatchJobStatusItem,
+    BatchListItem,
+    BatchOut,
+    FileInput,
+)
 from app.schemas.common import (
     ErrorResponse,
     PaginatedResponse,
     PaginationMeta,
     StatusResponse,
 )
-from app.schemas.auth import AuthUserProfile, CurrentUserOut
-from app.schemas.document import Block, DocumentJobOut, DocumentListOut, \
-    DocumentMetadata, DocumentOutput, DocumentTypeInfo, DocumentTypeListOut, \
-    HeadingBlock, ParagraphBlock, ListBlock, TableBlock, PageBreakBlock, ImageBlock
-from app.schemas.event import EventCreate, EventOut, EventUpdate
-from app.schemas.extraction import ExtractionListItem, ExtractionOut, \
-    ExtractionResultField, ExtractionFieldEdit, ExtractionPatchRequest
-from app.schemas.image import ImageJobOut, ImageListOut, ImageTypeInfo, \
-    ImageTypeListOut
-from app.schemas.stats import StatsOverviewOut, StatusCountItem, TemplateUsageItem, NeedsReviewCountOut
-from app.schemas.template import TemplateCategoryListOut, TemplateCategoryOut, TemplateField, TemplateListItem, \
-    TemplateOut
-from app.schemas.visitor import (
-    AddressOut,
-    DuplicateInfo,
-    EventDetails,
-    EventInfo,
-    FlowOptions,
-    SecondaryOCROut,
-    VisitorAccepted,
-    VisitorCreate,
-    VisitorListOut,
-    VisitorOut,
-    VisitorUpdate,
-    VisitingCardInput,
-    VisitingCardOut,
-    VisitingCardPrimary,
-    VisitingCardSecondary,
+from app.schemas.document import (
+    Block,
+    DocumentJobOut,
+    DocumentListOut,
+    DocumentMetadata,
+    DocumentOutput,
+    DocumentTypeInfo,
+    DocumentTypeListOut,
+    HeadingBlock,
+    ImageBlock,
+    ListBlock,
+    PageBreakBlock,
+    ParagraphBlock,
+    TableBlock,
 )
+from app.schemas.event import EventCreate, EventOut, EventUpdate
+from app.schemas.extraction import (
+    ExtractionFieldEdit,
+    ExtractionListItem,
+    ExtractionOut,
+    ExtractionPatchRequest,
+    ExtractionResultField,
+)
+from app.schemas.flow import FlowOut
+from app.schemas.image import ImageJobOut, ImageListOut, ImageTypeInfo, ImageTypeListOut
 from app.schemas.ocr import (
     AddressOCR,
     OCRCallbackPayload,
@@ -43,14 +54,43 @@ from app.schemas.ocr import (
     OCRJobDetail,
     OCRResult,
 )
+from app.schemas.stats import (
+    NeedsReviewCountOut,
+    StatsOverviewOut,
+    StatusCountItem,
+    TemplateUsageItem,
+)
+from app.schemas.template import (
+    TemplateCategoryListOut,
+    TemplateCategoryOut,
+    TemplateField,
+    TemplateListItem,
+    TemplateOut,
+)
+from app.schemas.visitor import (
+    AddressOut,
+    DuplicateInfo,
+    EventDetails,
+    EventInfo,
+    FlowOptions,
+    SecondaryOCROut,
+    VisitingCardInput,
+    VisitingCardOut,
+    VisitingCardPrimary,
+    VisitingCardSecondary,
+    VisitorAccepted,
+    VisitorCreate,
+    VisitorListOut,
+    VisitorOut,
+    VisitorUpdate,
+)
 from app.schemas.workflow import (
     WorkflowRunOut,
     WorkflowStepInfo,
     WorkflowTriggerRequest,
 )
-from app.schemas.flow import FlowOut
 
-__all__ = [
+__all__ = [  # noqa: RUF022 - kept in groups, not sorted by name
     # common
     "ErrorResponse",
     "PaginatedResponse",
@@ -89,6 +129,8 @@ __all__ = [
     "WorkflowRunOut",
     "WorkflowStepInfo",
     "WorkflowTriggerRequest",
+    # flow
+    "FlowOut",
     # document
     "Block",
     "DocumentJobOut",
@@ -122,7 +164,6 @@ __all__ = [
     "TemplateField",
     "TemplateListItem",
     "TemplateOut",
-
     # Extraction
     "ExtractionListItem",
     "ExtractionOut",
@@ -133,9 +174,7 @@ __all__ = [
     "StatsOverviewOut",
     "StatusCountItem",
     "TemplateUsageItem",
-
     "NeedsReviewCountOut",
-
     "BatchCreatedResponse",
     "BatchJobItem",
     "BatchJobStatusItem",

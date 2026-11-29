@@ -42,6 +42,7 @@ IMAGE_STATUSES = {item.value for item in ImageOCRStatus}
 # FILTER RESOLUTION
 # =========================================================
 
+
 def resolve_filters(
     kind: str | None,
     job_status: str | None,
@@ -112,6 +113,7 @@ def resolve_filters(
 # ROW MAPPING
 # =========================================================
 
+
 def _enum_value(value) -> str:
     return value.value if hasattr(value, "value") else value
 
@@ -171,12 +173,10 @@ def merge_page(
     ] + [("image", row) for row in images]
 
     rows.sort(key=lambda pair: pair[1].created_at, reverse=True)
-    page = rows[offset: offset + limit]
+    page = rows[offset : offset + limit]
 
     return [
-        document_list_item(row)
-        if kind == "document"
-        else image_list_item(row)
+        document_list_item(row) if kind == "document" else image_list_item(row)
         for kind, row in page
     ]
 
@@ -185,13 +185,12 @@ def merge_page(
 # LIST
 # =========================================================
 
+
 @router.get("/jobs", response_model=PaginatedResponse[OcrJobListItem])
 async def list_ocr_jobs(
     page: int = Query(1, ge=1),
     items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
-    kind: str | None = Query(
-        None, description="Filter by family: document | image"
-    ),
+    kind: str | None = Query(None, description="Filter by family: document | image"),
     job_status: str | None = Query(
         None,
         alias="status",
@@ -203,8 +202,7 @@ async def list_ocr_jobs(
     query: str | None = Query(
         None,
         description=(
-            "Search document file_name and image source_url "
-            "(case-insensitive)"
+            "Search document file_name and image source_url " "(case-insensitive)"
         ),
     ),
     user: CurrentUser = Depends(current_user),
@@ -217,42 +215,36 @@ async def list_ocr_jobs(
     `GET /documents` and `GET /images` itself.
     """
     p = parse_page(page, items)
-    include_documents, include_images, document_status, image_status = (
-        resolve_filters(kind, job_status)
+    include_documents, include_images, document_status, image_status = resolve_filters(
+        kind, job_status
     )
 
     document_stmt = select(DocumentOCRJob)
     image_stmt = select(ImageOCRJob)
 
     if user.role != "SUPER_ADMIN":
-        document_stmt = document_stmt.where(
-            DocumentOCRJob.admin_id == user.admin_id
-        )
+        document_stmt = document_stmt.where(DocumentOCRJob.admin_id == user.admin_id)
         image_stmt = image_stmt.where(ImageOCRJob.admin_id == user.admin_id)
 
     if document_status is not None:
-        document_stmt = document_stmt.where(
-            DocumentOCRJob.status == document_status
-        )
+        document_stmt = document_stmt.where(DocumentOCRJob.status == document_status)
     if image_status is not None:
         image_stmt = image_stmt.where(ImageOCRJob.status == image_status)
 
     if query:
         pattern = f"%{query}%"
-        document_stmt = document_stmt.where(
-            DocumentOCRJob.file_name.ilike(pattern)
-        )
+        document_stmt = document_stmt.where(DocumentOCRJob.file_name.ilike(pattern))
         image_stmt = image_stmt.where(ImageOCRJob.source_url.ilike(pattern))
 
     total = 0
     if include_documents:
-        total += (await db.scalar(
-            select(func.count()).select_from(document_stmt.subquery())
-        )) or 0
+        total += (
+            await db.scalar(select(func.count()).select_from(document_stmt.subquery()))
+        ) or 0
     if include_images:
-        total += (await db.scalar(
-            select(func.count()).select_from(image_stmt.subquery())
-        )) or 0
+        total += (
+            await db.scalar(select(func.count()).select_from(image_stmt.subquery()))
+        ) or 0
 
     # Fetch offset+limit from each family so the merge is correct for any page.
     scan = p.offset + p.limit
@@ -260,18 +252,24 @@ async def list_ocr_jobs(
     images: list[ImageOCRJob] = []
 
     if include_documents:
-        documents = list((await db.scalars(
-            document_stmt.order_by(DocumentOCRJob.created_at.desc()).limit(scan)
-        )).all())
+        documents = list(
+            (
+                await db.scalars(
+                    document_stmt.order_by(DocumentOCRJob.created_at.desc()).limit(scan)
+                )
+            ).all()
+        )
     if include_images:
-        images = list((await db.scalars(
-            image_stmt.order_by(ImageOCRJob.created_at.desc()).limit(scan)
-        )).all())
+        images = list(
+            (
+                await db.scalars(
+                    image_stmt.order_by(ImageOCRJob.created_at.desc()).limit(scan)
+                )
+            ).all()
+        )
 
     return PaginatedResponse[OcrJobListItem](
-        data=merge_page(
-            documents, images, offset=p.offset, limit=p.limit
-        ),
+        data=merge_page(documents, images, offset=p.offset, limit=p.limit),
         pagination=build_meta(total, p),
     )
 
@@ -279,6 +277,7 @@ async def list_ocr_jobs(
 # =========================================================
 # DETAIL
 # =========================================================
+
 
 @router.get(
     "/jobs/{job_id}",
@@ -298,13 +297,9 @@ async def get_ocr_job(
     which family the row belongs to. Document results include `output.blocks`;
     image results include `image_type` and `output.structured_output`.
     """
-    document_stmt = select(DocumentOCRJob).where(
-        DocumentOCRJob.job_id == job_id
-    )
+    document_stmt = select(DocumentOCRJob).where(DocumentOCRJob.job_id == job_id)
     if user.role != "SUPER_ADMIN":
-        document_stmt = document_stmt.where(
-            DocumentOCRJob.admin_id == user.admin_id
-        )
+        document_stmt = document_stmt.where(DocumentOCRJob.admin_id == user.admin_id)
     document = await db.scalar(document_stmt)
     if document:
         return document_job_to_out(document)
@@ -316,6 +311,4 @@ async def get_ocr_job(
     if image:
         return image_job_to_out(image)
 
-    raise HTTPException(
-        status.HTTP_404_NOT_FOUND, "OCR job not found."
-    )
+    raise HTTPException(status.HTTP_404_NOT_FOUND, "OCR job not found.")

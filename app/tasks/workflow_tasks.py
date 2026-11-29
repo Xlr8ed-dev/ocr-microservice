@@ -1,8 +1,6 @@
-import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from celery import shared_task
 from sqlalchemy import select
 
 from app.clients.email import EmailServiceSkipped
@@ -14,7 +12,6 @@ from app.models import Event, Visitor, WorkflowRun, WorkflowStatus
 from app.tasks._helpers import run_async_safely
 from app.tasks.celery_app import celery_app
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -22,15 +19,16 @@ logger = logging.getLogger(__name__)
 # TASK ENTRY
 # =========================================================
 
+
 @celery_app.task(bind=True, name="workflow.run", max_retries=0)
 def run_workflow(self, run_id: str) -> dict:
-    return (
-        run_async_safely(_do_run_workflow, run_id))
+    return run_async_safely(_do_run_workflow, run_id)
 
 
 # =========================================================
 # MAIN LOGIC
 # =========================================================
+
 
 async def _do_run_workflow(run_id: str) -> dict:
     await clients.startup()
@@ -60,7 +58,7 @@ async def _do_run_workflow(run_id: str) -> dict:
                 return {"status": "visitor_not_found", "run_id": run_id}
 
             run.status = WorkflowStatus.RUNNING
-            run.started_at = datetime.now(timezone.utc)
+            run.started_at = datetime.now(UTC)
             _init_steps(run, flow_def)
             await db.commit()
 
@@ -77,8 +75,12 @@ async def _do_run_workflow(run_id: str) -> dict:
 
                 # Config gate for optional steps.
                 if step.flag and not _config_flag(run, step.flag):
-                    _set_step(run, step.name, status="skipped",
-                              error=f"Flag '{step.flag}' is off")
+                    _set_step(
+                        run,
+                        step.name,
+                        status="skipped",
+                        error=f"Flag '{step.flag}' is off",
+                    )
                     await db.commit()
                     continue
 
@@ -92,26 +94,29 @@ async def _do_run_workflow(run_id: str) -> dict:
                     await db.commit()
                     any_completed = True
                     logger.info(
-                        "workflow step ok run=%s step=%s", run_id, step.name,
+                        "workflow step ok run=%s step=%s",
+                        run_id,
+                        step.name,
                     )
 
                 except EmailServiceSkipped as exc:
                     logger.info(
                         "workflow step skipped run=%s step=%s: %s",
-                        run_id, step.name, exc,
+                        run_id,
+                        step.name,
+                        exc,
                     )
-                    _set_step(run, step.name, status="skipped",
-                              error=str(exc)[:500])
+                    _set_step(run, step.name, status="skipped", error=str(exc)[:500])
                     await db.commit()
                     any_completed = True
 
                 except Exception as exc:
                     logger.exception(
-                        "workflow step failed run=%s step=%s: %s",
-                        run_id, step.name, exc,
+                        "workflow step failed run=%s step=%s",
+                        run_id,
+                        step.name,
                     )
-                    _set_step(run, step.name, status="failed",
-                              error=str(exc)[:1000])
+                    _set_step(run, step.name, status="failed", error=str(exc)[:1000])
                     run.error = f"{step.name}: {exc}"[:2000]
                     await db.commit()
                     any_failed = True
@@ -125,7 +130,7 @@ async def _do_run_workflow(run_id: str) -> dict:
                 run.status = WorkflowStatus.COMPLETED
 
             run.current_step = None
-            run.completed_at = datetime.now(timezone.utc)
+            run.completed_at = datetime.now(UTC)
             await db.commit()
 
             return {"status": run.status.value, "run_id": run_id}
@@ -137,6 +142,7 @@ async def _do_run_workflow(run_id: str) -> dict:
 # =========================================================
 # STEP DISPATCH
 # =========================================================
+
 
 async def _dispatch_step(step_name: str, visitor: Visitor, run: WorkflowRun) -> dict:
     if step_name == "whatsapp":
@@ -172,9 +178,7 @@ async def _step_email_campaign(visitor: Visitor, run: WorkflowRun) -> dict:
     from app.clients.email import trigger_campaign
 
     async with AsyncSessionLocal() as db:
-        event = await db.scalar(
-            select(Event).where(Event.id == visitor.event_id)
-        )
+        event = await db.scalar(select(Event).where(Event.id == visitor.event_id))
 
     if event is None:
         raise EmailServiceSkipped("Event not found for visitor")
@@ -199,6 +203,7 @@ async def _step_email_campaign(visitor: Visitor, run: WorkflowRun) -> dict:
 # =========================================================
 # HELPERS
 # =========================================================
+
 
 def _init_steps(run: WorkflowRun, flow_def) -> None:
     steps = dict(run.steps or {})

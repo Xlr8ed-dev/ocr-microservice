@@ -19,9 +19,7 @@ class OcrJobListItem(BaseModel):
     kind: str = Field(..., description="document | image")
     file_name: str | None = Field(
         default=None,
-        description=(
-            "Document filename, or the image filename derived from its URL."
-        ),
+        description=("Document filename, or the image filename derived from its URL."),
     )
     file_type: str | None = Field(
         default=None,
@@ -32,9 +30,7 @@ class OcrJobListItem(BaseModel):
         description="Image only: invoice | receipt | visiting_card | ...",
     )
     status: str = Field(..., description="Job status")
-    progress: int | None = Field(
-        default=None, description="Document only: 0-100"
-    )
+    progress: int | None = Field(default=None, description="Document only: 0-100")
     page_count: int | None = Field(
         default=None, description="Document only: pages detected"
     )

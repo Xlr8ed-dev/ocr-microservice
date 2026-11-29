@@ -4,9 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.dependencies import CurrentUser, current_user
 from app.schemas.upload import (
+    PresignedUploadOut,
     PresignRequest,
     PresignResponse,
-    PresignedUploadOut,
 )
 from app.services import s3_service
 
@@ -19,8 +19,8 @@ router = APIRouter(prefix="/uploads", tags=["Uploads"])
     status_code=status.HTTP_200_OK,
 )
 async def create_presigned_uploads(
-        data: PresignRequest,
-        user: CurrentUser = Depends(current_user),
+    data: PresignRequest,
+    user: CurrentUser = Depends(current_user),
 ) -> PresignResponse:
     """Generate presigned POST URLs for N files.
 
@@ -47,12 +47,14 @@ async def create_presigned_uploads(
         except RuntimeError as exc:
             raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, str(exc))
 
-        uploads.append(PresignedUploadOut(
-            file_name=f.file_name,
-            file_key=file_key,
-            file_url=s3_service.build_file_url(file_key),
-            presigned_url=presigned_url,
-            presigned_fields=fields,
-        ))
+        uploads.append(
+            PresignedUploadOut(
+                file_name=f.file_name,
+                file_key=file_key,
+                file_url=s3_service.build_file_url(file_key),
+                presigned_url=presigned_url,
+                presigned_fields=fields,
+            )
+        )
 
     return PresignResponse(uploads=uploads)

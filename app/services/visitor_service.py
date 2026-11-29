@@ -1,10 +1,10 @@
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, or_, func
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import CurrentUser
@@ -12,14 +12,15 @@ from app.flows.registry import FlowDefinition
 from app.models import Event, Visitor, WorkflowRun, WorkflowStatus
 from app.schemas.visitor import (
     AddressOut,
+    DuplicateInfo,
     EventDetails,
     EventInfo,
     SecondaryOCROut,
-    VisitorCreate,
-    VisitorUpdate,
     VisitingCardOut,
     VisitingCardPrimary,
-    VisitingCardSecondary, DuplicateInfo,
+    VisitingCardSecondary,
+    VisitorCreate,
+    VisitorUpdate,
 )
 from app.services import ocr_service
 from app.utils.pagination import Page
@@ -31,7 +32,8 @@ logger = logging.getLogger(__name__)
 # HELPERS
 # =========================================================
 async def _shape_visitor_out(
-        db: AsyncSession, visitor: Visitor,
+    db: AsyncSession,
+    visitor: Visitor,
 ) -> dict:
     """Build the full monolith-shaped response dict for a visitor row."""
     event_details = await _build_event_details(db, visitor)
@@ -98,7 +100,8 @@ def _resolve_agent_id(user: CurrentUser, requested_agent_id: int | None) -> int 
 
 
 def _build_primary_card(
-        front: str | None, back: str | None,
+    front: str | None,
+    back: str | None,
 ) -> list[dict]:
     """Monolith shape: list of one dict {front, back}."""
     if not front and not back:
@@ -129,7 +132,7 @@ def _parse_json_list(raw: str | None) -> list:
     try:
         parsed = json.loads(raw)
         return parsed if isinstance(parsed, list) else []
-    except (json.JSONDecodeError, TypeError):
+    except json.JSONDecodeError, TypeError:
         return []
 
 
@@ -146,16 +149,18 @@ def _parse_secondary_ocr(raw: str | None) -> list[SecondaryOCROut]:
                 return ", ".join(str(v) for v in value)
             return str(value) if value is not None else ""
 
-        out.append(SecondaryOCROut(
-            id=str(entry.get("id", "")),
-            name=str(entry.get("name", "")),
-            designation=str(entry.get("designation", "")),
-            company=str(entry.get("company", "")),
-            emails=_join(entry.get("emails")),
-            phones=_join(entry.get("phones")),
-            address=str(entry.get("address", "")),
-            websites=_join(entry.get("websites")),
-        ))
+        out.append(
+            SecondaryOCROut(
+                id=str(entry.get("id", "")),
+                name=str(entry.get("name", "")),
+                designation=str(entry.get("designation", "")),
+                company=str(entry.get("company", "")),
+                emails=_join(entry.get("emails")),
+                phones=_join(entry.get("phones")),
+                address=str(entry.get("address", "")),
+                websites=_join(entry.get("websites")),
+            )
+        )
     return out
 
 
@@ -165,7 +170,7 @@ def _parse_address(raw: str | None) -> list[AddressOut] | str | None:
         return None
     try:
         parsed = json.loads(raw)
-    except (json.JSONDecodeError, TypeError):
+    except json.JSONDecodeError, TypeError:
         return raw  # old format: plain string
 
     if not isinstance(parsed, list):
@@ -175,19 +180,23 @@ def _parse_address(raw: str | None) -> list[AddressOut] | str | None:
     for entry in parsed:
         if not isinstance(entry, dict):
             continue
-        out.append(AddressOut(
-            id=int(entry.get("id", 0)),
-            address=entry.get("address", "") or "",
-            state=entry.get("state", "") or "",
-            country=entry.get("country", "") or "",
-        ))
+        out.append(
+            AddressOut(
+                id=int(entry.get("id", 0)),
+                address=entry.get("address", "") or "",
+                state=entry.get("state", "") or "",
+                country=entry.get("country", "") or "",
+            )
+        )
     return out if out else None
 
 
 def _build_visiting_card_out(visitor: Visitor) -> VisitingCardOut:
     """Compose the nested visiting_card block from stored JSON."""
     primary_raw = visitor.visiting_card_primary or []
-    primary_dict = primary_raw[0] if primary_raw and isinstance(primary_raw[0], dict) else {}
+    primary_dict = (
+        primary_raw[0] if primary_raw and isinstance(primary_raw[0], dict) else {}
+    )
     primary = VisitingCardPrimary(
         front=primary_dict.get("front") or None,
         back=primary_dict.get("back") or None,
@@ -208,7 +217,8 @@ def _build_visiting_card_out(visitor: Visitor) -> VisitingCardOut:
 
 
 async def _build_event_details(
-        db: AsyncSession, visitor: Visitor,
+    db: AsyncSession,
+    visitor: Visitor,
 ) -> list[EventDetails]:
     """Fetch main event + any related events referenced by related_event_ids.
     Returns [] if the visitor has no event (shouldn't happen — event_id is required)."""
@@ -228,13 +238,16 @@ async def _build_event_details(
     )
 
     related_ids = [
-        int(eid) for eid in (visitor.related_event_ids or [])
+        int(eid)
+        for eid in (visitor.related_event_ids or [])
         if isinstance(eid, (int, str)) and str(eid).isdigit()
     ]
 
     related_events: list[EventInfo] = []
     if related_ids:
-        stmt = select(Event).where(Event.id.in_(related_ids), Event.id != visitor.event_id)
+        stmt = select(Event).where(
+            Event.id.in_(related_ids), Event.id != visitor.event_id
+        )
         rows = (await db.scalars(stmt)).all()
         related_events = [
             EventInfo(
@@ -258,22 +271,25 @@ async def _build_event_details(
             "Additional timeline available."
         )
 
-    return [EventDetails(
-        event=main_info,
-        related_event_map=related_events,
-        message=message,
-    )]
+    return [
+        EventDetails(
+            event=main_info,
+            related_event_map=related_events,
+            message=message,
+        )
+    ]
 
 
 # =========================================================
 # CREATE
 # =========================================================
 
+
 async def create_visitor(
-        db: AsyncSession,
-        user: CurrentUser,
-        data: VisitorCreate,
-        flow_def: FlowDefinition,
+    db: AsyncSession,
+    user: CurrentUser,
+    data: VisitorCreate,
+    flow_def: FlowDefinition,
 ) -> tuple[Visitor, WorkflowRun | None]:
     """Insert visitor + optional WorkflowRun. Does NOT dispatch OCR yet (5.4)."""
 
@@ -311,41 +327,34 @@ async def create_visitor(
         agent_id=_resolve_agent_id(user, data.agent_id),
         created_by_user_id=user.id,
         created_by_role=user.role,
-
         event_id=event.id,
         event_name=event.event_name,
         admin_company_name=user.company_name,
-
         name=data.name or "",
         company_name=data.company_name,
         phone=data.phone or "",
         visitor_email=data.visitor_email,
         image=data.image,
-
         interest=data.interest,
         date=data.date,
         meet_time=data.meet_time,
         created_at=data.created_at,
-
         visitor_address=data.visitor_address,
         visitor_designation=data.visitor_designation,
         visitor_websites=data.visitor_websites,
         visitor_category=data.visitor_category,
-
         products=data.products,
         notes=list(data.notes or []),
         voice_notes=list(data.voice_notes or []),
-
         visiting_card_primary=_build_primary_card(
-            primary_raw.front, primary_raw.back,
+            primary_raw.front,
+            primary_raw.back,
         ),
         visiting_card_secondary=_build_secondary_cards(secondary_raw),
-
         ocr_status=False,
         is_duplicate=False,
         duplicate_of=None,
         related_event_ids=[],
-
         is_stopped=False,
     )
 
@@ -386,7 +395,8 @@ async def create_visitor(
     )
 
     secondary_cards = [
-        (c.front, c.back) for c in (data.visiting_card.secondary or [])
+        (c.front, c.back)
+        for c in (data.visiting_card.secondary or [])
         if c.front or c.back
     ]
     if secondary_cards:
@@ -405,8 +415,11 @@ async def create_visitor(
 # READ — single visitor (monolith shape)
 # =========================================================
 
+
 async def get_visitor(
-        db: AsyncSession, user: CurrentUser, txn_id: str,
+    db: AsyncSession,
+    user: CurrentUser,
+    txn_id: str,
 ) -> dict:
     """Fetch one visitor and return the shaped response dict."""
     stmt = select(Visitor).where(Visitor.txn_Id == txn_id)
@@ -428,8 +441,11 @@ async def get_visitor(
 # DELETE — soft
 # =========================================================
 
+
 async def delete_visitor(
-        db: AsyncSession, user: CurrentUser, txn_id: str,
+    db: AsyncSession,
+    user: CurrentUser,
+    txn_id: str,
 ) -> None:
     if user.role not in ("ADMIN", "SUPER_ADMIN"):
         raise HTTPException(
@@ -451,15 +467,17 @@ async def delete_visitor(
             detail="Visitor not found or already deleted.",
         )
 
-    visitor.deleted_at = datetime.now(timezone.utc)
-    visitor.sync_updated_at = datetime.now(timezone.utc)
+    visitor.deleted_at = datetime.now(UTC)
+    visitor.sync_updated_at = datetime.now(UTC)
     await db.flush()
 
     # --- release original's flag if this was the last duplicate ---------
     if visitor.duplicate_of:
         from app.services import duplicate_service
+
         await duplicate_service.release_original_if_alone(
-            db, visitor.duplicate_of,
+            db,
+            visitor.duplicate_of,
         )
 
 
@@ -467,15 +485,16 @@ async def delete_visitor(
 # LIST
 # =========================================================
 
+
 async def list_visitors(
-        db: AsyncSession,
-        user: CurrentUser,
-        page: Page,
-        *,
-        event_id: int | None = None,
-        agent_id: int | None = None,
-        query: str | None = None,
-        include_deleted: bool = False,
+    db: AsyncSession,
+    user: CurrentUser,
+    page: Page,
+    *,
+    event_id: int | None = None,
+    agent_id: int | None = None,
+    query: str | None = None,
+    include_deleted: bool = False,
 ) -> tuple[list[Visitor], int]:
     """Hierarchy-filtered list. Returns (rows, total_count)."""
 
@@ -519,11 +538,7 @@ async def list_visitors(
     total = (await db.scalar(count_stmt)) or 0
 
     # --- page -------------------------------------------------
-    stmt = (
-        base.order_by(Visitor.sync_at.desc())
-        .limit(page.limit)
-        .offset(page.offset)
-    )
+    stmt = base.order_by(Visitor.sync_at.desc()).limit(page.limit).offset(page.offset)
     rows = list((await db.scalars(stmt)).all())
 
     return rows, total
@@ -533,11 +548,12 @@ async def list_visitors(
 # UPDATE
 # =========================================================
 
+
 async def update_visitor(
-        db: AsyncSession,
-        user: CurrentUser,
-        txn_id: str,
-        data: VisitorUpdate,
+    db: AsyncSession,
+    user: CurrentUser,
+    txn_id: str,
+    data: VisitorUpdate,
 ) -> Visitor:
     """Partial update. Recomputes duplicates if phone/email changed."""
 
@@ -568,24 +584,22 @@ async def update_visitor(
         if field == "is_stopped":
             visitor.is_stopped = bool(value)
             if value:
-                visitor.is_stopped_at = datetime.now(timezone.utc)
+                visitor.is_stopped_at = datetime.now(UTC)
             else:
                 visitor.is_stopped_at = None
         else:
             setattr(visitor, field, value)
 
-    visitor.sync_updated_at = datetime.now(timezone.utc)
+    visitor.sync_updated_at = datetime.now(UTC)
 
     await db.flush()
 
     # --- recompute duplicates if identity changed -------------
-    identity_changed = (
-            visitor.phone != old_phone
-            or visitor.visitor_email != old_email
-    )
+    identity_changed = visitor.phone != old_phone or visitor.visitor_email != old_email
     if identity_changed:
         # Import here to avoid circular imports
         from app.services import duplicate_service
+
         await duplicate_service.compute_duplicate(db, visitor)
         await db.flush()
 
@@ -596,10 +610,11 @@ async def update_visitor(
 # DUPLICATES — on-demand query
 # =========================================================
 
+
 async def get_duplicates(
-        db: AsyncSession,
-        user: CurrentUser,
-        txn_id: str,
+    db: AsyncSession,
+    user: CurrentUser,
+    txn_id: str,
 ) -> DuplicateInfo:
     """Find other visitors that match by email OR phone within the same admin scope.
 
@@ -612,9 +627,7 @@ async def get_duplicates(
     """
 
     # --- load source visitor ----------------------------------
-    source = await db.scalar(
-        select(Visitor).where(Visitor.txn_Id == txn_id)
-    )
+    source = await db.scalar(select(Visitor).where(Visitor.txn_Id == txn_id))
     if not source:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -640,13 +653,9 @@ async def get_duplicates(
     # --- build identity predicate -----------------------------
     identity_clauses = []
     if email:
-        identity_clauses.append(
-            func.lower(Visitor.visitor_email).contains(email)
-        )
+        identity_clauses.append(func.lower(Visitor.visitor_email).contains(email))
     if phone:
-        identity_clauses.append(
-            func.replace(Visitor.phone, " ", "").contains(phone)
-        )
+        identity_clauses.append(func.replace(Visitor.phone, " ", "").contains(phone))
 
     identity_predicate = or_(*identity_clauses) if identity_clauses else None
 
@@ -687,18 +696,17 @@ async def get_duplicates(
 # WORKFLOW RUN — latest for a visitor
 # =========================================================
 
+
 async def get_visitor_workflow(
-        db: AsyncSession,
-        user: CurrentUser,
-        txn_id: str,
+    db: AsyncSession,
+    user: CurrentUser,
+    txn_id: str,
 ) -> WorkflowRun | None:
     """Latest workflow run for this visitor, if any.
     Returns None if no workflow was ever started for this visitor."""
 
     # --- hierarchy check via the visitor row ------------------
-    visitor = await db.scalar(
-        select(Visitor).where(Visitor.txn_Id == txn_id)
-    )
+    visitor = await db.scalar(select(Visitor).where(Visitor.txn_Id == txn_id))
     if not visitor:
         raise HTTPException(status_code=404, detail="Visitor not found.")
 

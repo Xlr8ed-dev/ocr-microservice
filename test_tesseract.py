@@ -1,6 +1,5 @@
 from app.services.offline_ocr_service import extract_text
 
-
 if __name__ == "__main__":
     image_path = "test.jpg"
 

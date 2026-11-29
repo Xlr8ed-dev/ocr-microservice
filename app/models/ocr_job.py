@@ -3,7 +3,6 @@ from enum import Enum
 
 from sqlalchemy import (
     DateTime,
-    Enum as SAEnum,
     ForeignKey,
     Index,
     Integer,
@@ -11,6 +10,9 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+)
+from sqlalchemy import (
+    Enum as SAEnum,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -49,7 +51,8 @@ class OCRJob(Base):
     user_id: Mapped[int] = mapped_column(Integer)
 
     job_type: Mapped[JobType] = mapped_column(
-        SAEnum(JobType, name="ocr_job_type"), index=True,
+        SAEnum(JobType, name="ocr_job_type"),
+        index=True,
     )
 
     payload: Mapped[dict] = mapped_column(JSONB, default=dict)
@@ -74,13 +77,16 @@ class OCRJob(Base):
     webhook_last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(),
+        DateTime(timezone=True),
+        server_default=func.now(),
     )
     started_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -88,8 +94,9 @@ class OCRJob(Base):
         onupdate=func.now(),
     )
 
-    usage_logs: Mapped[list["OpenAIUsageLog"]] = relationship(
-        back_populates="job", cascade="all, delete-orphan",
+    usage_logs: Mapped[list[OpenAIUsageLog]] = relationship(
+        back_populates="job",
+        cascade="all, delete-orphan",
     )
 
     __table_args__ = (
@@ -121,7 +128,8 @@ class OpenAIUsageLog(Base):
     total_tokens: Mapped[int] = mapped_column(Integer, default=0)
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(),
+        DateTime(timezone=True),
+        server_default=func.now(),
     )
 
     job: Mapped[OCRJob] = relationship(back_populates="usage_logs")

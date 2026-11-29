@@ -16,21 +16,23 @@ from enum import Enum
 
 from sqlalchemy import (
     DateTime,
-    Enum as SAEnum,
     Index,
     Integer,
     String,
     Text,
     func,
 )
+from sqlalchemy import (
+    Enum as SAEnum,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
 
-
 # =========================================================
 # ENUMS
 # =========================================================
+
 
 class BatchKind(str, Enum):
     DOCUMENT = "document"
@@ -50,6 +52,7 @@ class BatchStatus(str, Enum):
 # =========================================================
 # MODEL
 # =========================================================
+
 
 class Batch(Base):
     __tablename__ = "batches"
@@ -73,7 +76,9 @@ class Batch(Base):
 
     # --- template (only for kind='extraction') --------------------
     template_id: Mapped[str | None] = mapped_column(
-        String(64), nullable=True, index=True,
+        String(64),
+        nullable=True,
+        index=True,
     )
 
     # --- optional user-supplied label for the batch --------------
@@ -100,14 +105,18 @@ class Batch(Base):
 
     # --- timestamps ----------------------------------------------
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False,
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
         index=True,
     )
     started_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
