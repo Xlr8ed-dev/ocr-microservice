@@ -5,7 +5,6 @@ from app.flows.registry import FLOWS
 from app.schemas.common import StatusResponse
 from app.schemas.flow import FlowOut
 
-
 router = APIRouter(prefix="/flows", tags=["Flows"])
 
 

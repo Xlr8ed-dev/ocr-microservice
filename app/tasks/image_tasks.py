@@ -6,10 +6,9 @@ Refreshes the parent Batch counters on every status transition so the
 FE progress screen reflects the change on the next poll.
 """
 
-import asyncio
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 
@@ -56,7 +55,7 @@ async def _do_run_image_ocr(job_id: str) -> dict:
                 return {"status": "not_found", "job_id": job_id}
 
             job.status = ImageOCRStatus.PROCESSING
-            job.started_at = datetime.now(timezone.utc)
+            job.started_at = datetime.now(UTC)
             await db.commit()
 
             source_url = job.source_url
@@ -109,7 +108,7 @@ async def _do_run_image_ocr(job_id: str) -> dict:
             job.output = output
             job.raw_response = raw if isinstance(raw, dict) else None
             job.status = ImageOCRStatus.COMPLETED
-            job.completed_at = datetime.now(timezone.utc)
+            job.completed_at = datetime.now(UTC)
             job.ai_calls = 1
             job.ai_tokens_in = int(usage.get("prompt_tokens", 0) or 0)
             job.ai_tokens_out = int(usage.get("completion_tokens", 0) or 0)
@@ -122,7 +121,9 @@ async def _do_run_image_ocr(job_id: str) -> dict:
 
         logger.info(
             "image task complete job=%s type=%s ms=%d",
-            job_id, image_type.value, int((time.monotonic() - started) * 1000),
+            job_id,
+            image_type.value,
+            int((time.monotonic() - started) * 1000),
         )
         return {"status": "completed", "job_id": job_id}
 
@@ -139,7 +140,7 @@ async def _fail(job_id: str, error: str) -> None:
             if job:
                 job.status = ImageOCRStatus.FAILED
                 job.error = error[:2000]
-                job.completed_at = datetime.now(timezone.utc)
+                job.completed_at = datetime.now(UTC)
                 batch_id = job.batch_id
                 await db.commit()
 

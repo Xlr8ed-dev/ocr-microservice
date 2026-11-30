@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+from datetime import UTC
 
 from sqlalchemy import select
 
@@ -39,6 +40,7 @@ logger = logging.getLogger(__name__)
 # HELPERS
 # =========================================================
 
+
 def _run(coro):
     """Run an async coroutine from a sync Celery task.
     Each task owns its own event loop."""
@@ -46,34 +48,37 @@ def _run(coro):
 
 
 async def _write_usage_log(
-        db,
-        *,
-        job_id: str,
-        txn_id: str,
-        admin_id: int,
-        task_name: str,
-        model: str,
-        prompt_tokens: int,
-        completion_tokens: int,
-        total_tokens: int,
+    db,
+    *,
+    job_id: str,
+    txn_id: str,
+    admin_id: int,
+    task_name: str,
+    model: str,
+    prompt_tokens: int,
+    completion_tokens: int,
+    total_tokens: int,
 ) -> None:
-    db.add(OpenAIUsageLog(
-        job_id=job_id,
-        txn_id=txn_id,
-        admin_id=admin_id,
-        task_name=task_name,
-        api_call_type="chat_completion",
-        model=model,
-        prompt_tokens=prompt_tokens,
-        completion_tokens=completion_tokens,
-        total_tokens=total_tokens,
-    ))
+    db.add(
+        OpenAIUsageLog(
+            job_id=job_id,
+            txn_id=txn_id,
+            admin_id=admin_id,
+            task_name=task_name,
+            api_call_type="chat_completion",
+            model=model,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
+        )
+    )
     await db.flush()
 
 
 # =========================================================
 # PRIMARY CARD TASK
 # =========================================================
+
 
 @celery_app.task(
     bind=True,
@@ -92,9 +97,7 @@ async def _do_run_ocr_primary(job_id: str) -> dict:
     await clients.startup()
     try:
         async with AsyncSessionLocal() as db:
-            job = await db.scalar(
-                select(OCRJob).where(OCRJob.job_id == job_id)
-            )
+            job = await db.scalar(select(OCRJob).where(OCRJob.job_id == job_id))
             if not job:
                 logger.error("OCR job not found: %s", job_id)
                 return {"status": "not_found", "job_id": job_id}
@@ -197,16 +200,16 @@ async def _do_run_ocr_primary(job_id: str) -> dict:
 
 async def _apply_primary_to_visitor(db, job: OCRJob, merged) -> None:
     """Write merged OCR result onto the Visitor row."""
-    visitor = await db.scalar(
-        select(Visitor).where(Visitor.txn_Id == job.txn_id)
-    )
+    visitor = await db.scalar(select(Visitor).where(Visitor.txn_Id == job.txn_id))
     if not visitor:
         return
 
-    primary_card = [{
-        "front": job.payload.get("front") or "",
-        "back": job.payload.get("back") or "",
-    }]
+    primary_card = [
+        {
+            "front": job.payload.get("front") or "",
+            "back": job.payload.get("back") or "",
+        }
+    ]
 
     # only overwrite if the visitor fields are still empty
     # (admin might have typed them manually — don't clobber)
@@ -229,8 +232,9 @@ async def _apply_primary_to_visitor(db, job: OCRJob, merged) -> None:
     visitor.visiting_card_primary_ocr = json.dumps(job.result or {})
     visitor.ocr_status = True
 
-    from datetime import datetime, timezone
-    visitor.sync_updated_at = datetime.now(timezone.utc)
+    from datetime import datetime
+
+    visitor.sync_updated_at = datetime.now(UTC)
 
     await db.flush()
 
@@ -251,9 +255,7 @@ async def _generate_and_store_summaries(db, job: OCRJob) -> None:
     """
     from app.clients.ai import AIServiceError, summarize_notes
 
-    visitor = await db.scalar(
-        select(Visitor).where(Visitor.txn_Id == job.txn_id)
-    )
+    visitor = await db.scalar(select(Visitor).where(Visitor.txn_Id == job.txn_id))
     if not visitor:
         return
 
@@ -286,15 +288,14 @@ async def _generate_and_store_summaries(db, job: OCRJob) -> None:
     except AIServiceError as exc:
         logger.warning(
             "Summarize failed for txn=%s: %s (OCR result preserved)",
-            job.txn_id, exc,
+            job.txn_id,
+            exc,
         )
         return
 
-    visitor.notes_summarize = (
-            result["notes_summarize"] or PLACEHOLDER_SUMMARY
-    )
+    visitor.notes_summarize = result["notes_summarize"] or PLACEHOLDER_SUMMARY
     visitor.email_notes_summarize = (
-            result["email_notes_summarize"] or PLACEHOLDER_SUMMARY
+        result["email_notes_summarize"] or PLACEHOLDER_SUMMARY
     )
 
     usage = result.get("usage") or {}
@@ -329,6 +330,7 @@ async def _maybe_start_workflow(db, txn_id: str) -> None:
 
     # Import here to avoid circular imports
     from app.tasks.workflow_tasks import run_workflow
+
     run_workflow.apply_async(args=[run.run_id])
 
 
@@ -349,6 +351,7 @@ async def _fail_workflow_if_exists(db, txn_id: str, error: str) -> None:
 # SECONDARY CARD TASK
 # =========================================================
 
+
 @celery_app.task(
     bind=True,
     name="ocr.run_secondary",
@@ -366,9 +369,7 @@ async def _do_run_ocr_secondary(job_id: str) -> dict:
     await clients.startup()
     try:
         async with AsyncSessionLocal() as db:
-            job = await db.scalar(
-                select(OCRJob).where(OCRJob.job_id == job_id)
-            )
+            job = await db.scalar(select(OCRJob).where(OCRJob.job_id == job_id))
             if not job:
                 return {"status": "not_found", "job_id": job_id}
 
@@ -403,21 +404,25 @@ async def _do_run_ocr_secondary(job_id: str) -> dict:
 
                     merged = merge_ocr_results(front_ocr, back_ocr)
 
-                    secondary_data.append({
-                        "id": idx,
-                        "front": front_url or "",
-                        "back": back_url or "",
-                    })
-                    secondary_ocr_list.append({
-                        "id": str(idx),
-                        "name": merged.name,
-                        "designation": merged.designation,
-                        "company": merged.company,
-                        "emails": ", ".join(merged.emails),
-                        "phones": ", ".join(merged.phones),
-                        "address": [a.model_dump() for a in merged.address],
-                        "websites": ", ".join(merged.websites),
-                    })
+                    secondary_data.append(
+                        {
+                            "id": idx,
+                            "front": front_url or "",
+                            "back": back_url or "",
+                        }
+                    )
+                    secondary_ocr_list.append(
+                        {
+                            "id": str(idx),
+                            "name": merged.name,
+                            "designation": merged.designation,
+                            "company": merged.company,
+                            "emails": ", ".join(merged.emails),
+                            "phones": ", ".join(merged.phones),
+                            "address": [a.model_dump() for a in merged.address],
+                            "websites": ", ".join(merged.websites),
+                        }
+                    )
 
                 job.result = {
                     "visiting_card_secondary": secondary_data,
@@ -433,8 +438,9 @@ async def _do_run_ocr_secondary(job_id: str) -> dict:
                 if visitor:
                     visitor.visiting_card_secondary = secondary_data
                     visitor.visiting_card_secondary_ocr = json.dumps(secondary_ocr_list)
-                    from datetime import datetime, timezone
-                    visitor.sync_updated_at = datetime.now(timezone.utc)
+                    from datetime import datetime
+
+                    visitor.sync_updated_at = datetime.now(UTC)
                     await db.flush()
 
                 await db.commit()

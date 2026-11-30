@@ -12,8 +12,8 @@ from app.dependencies import (
     _current_user_from_profile,
     _uuid_to_int,
 )
-from app.schemas.auth import AuthUserProfile
 from app.main import app
+from app.schemas.auth import AuthUserProfile
 from app.services.auth_service import (
     AuthServiceError,
     AuthServiceUnauthorized,
@@ -287,9 +287,7 @@ def test_auth_me_requires_bearer_token(client):
 
     previous = _swap_auth_client(handler)
     try:
-        response = client.get(
-            "/auth/me", headers={"X-Device-Fingerprint": "device-1"}
-        )
+        response = client.get("/auth/me", headers={"X-Device-Fingerprint": "device-1"})
     finally:
         clients.auth = previous
 
@@ -321,7 +319,10 @@ def test_auth_me_requires_user_id(client):
     try:
         response = client.get(
             "/auth/me",
-            headers={"Authorization": "Bearer token", "X-Device-Fingerprint": "device-1"},
+            headers={
+                "Authorization": "Bearer token",
+                "X-Device-Fingerprint": "device-1",
+            },
         )
     finally:
         clients.auth = previous

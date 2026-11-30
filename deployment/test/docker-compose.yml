@@ -1,0 +1,58 @@
+# PostgreSQL and Redis for working on your own machine. It is not a deployment.
+# (The automated tests in test/ do not need it.)
+#
+# Start it from the repo root:
+#   docker compose -f deployment/test/docker-compose.yml up -d --wait
+# Stop it (data is kept):
+#   docker compose -f deployment/test/docker-compose.yml down
+# Delete the data as well:
+#   docker compose -f deployment/test/docker-compose.yml down -v
+#
+# To use it with a local run of the API and worker, put these in .env:
+#   DATABASE_HOST=127.0.0.1
+#   DATABASE_PORT=5434
+#   DATABASE_NAME=ocr_service
+#   DATABASE_USER=ocr_service
+#   DATABASE_PASSWORD=ocr_service
+#   CELERY_BROKER_URL=redis://127.0.0.1:6380/0
+#   CELERY_RESULT_BACKEND=redis://127.0.0.1:6380/0
+#
+# The user and password are written here on purpose. They protect nothing, and
+# nothing from .env reaches these containers. Do not put real data here.
+
+name: ocr-service-local
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ocr_service
+      POSTGRES_PASSWORD: ocr_service
+      POSTGRES_DB: ocr_service
+    # Port 5434, so it does not clash with a Postgres installed on the machine.
+    # Open on 127.0.0.1 only, because the password is weak.
+    ports:
+      - "127.0.0.1:5434:5432"
+    # Mount /var/lib/postgresql, not /var/lib/postgresql/data. Postgres 18 keeps
+    # its data in a sub-folder and will not start with the old path.
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ocr_service -d ocr_service"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    # Port 6380, so it does not clash with a Redis installed on the machine.
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db-data:

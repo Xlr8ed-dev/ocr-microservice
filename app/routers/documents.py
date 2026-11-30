@@ -7,17 +7,17 @@ caller's admin_id — cross-tenant access returns 404, not 403.
 import io
 import json
 import uuid
-from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import CurrentUser, current_user
-from app.models import DocumentOCRJob, DocumentOCRStatus, BatchKind, DocumentFileType
+from app.models import BatchKind, DocumentFileType, DocumentOCRJob, DocumentOCRStatus
 from app.schemas.batch import BatchCreatedResponse, BatchJobItem
 from app.schemas.common import PaginatedResponse
 from app.schemas.document import (
@@ -58,6 +58,7 @@ ALLOWED_DOCUMENT_TYPES = {"pdf", "docx", "txt"}
 # TYPES CATALOG (for the FE dropdown)
 # =========================================================
 
+
 @router.get("/types", response_model=DocumentTypeListOut)
 async def list_document_types() -> DocumentTypeListOut:
     """Supported document profiles with labels and descriptions."""
@@ -77,6 +78,7 @@ async def list_document_types() -> DocumentTypeListOut:
 # CREATE — batch upload
 # =========================================================
 
+
 @router.post(
     "",
     response_model=BatchCreatedResponse,
@@ -89,7 +91,8 @@ async def create_document_batch(
 ) -> BatchCreatedResponse:
     # --- validate file types --------------------------------------
     invalid = [
-        f.file_name for f in data.files
+        f.file_name
+        for f in data.files
         if f.file_type.lower().lstrip(".") not in ALLOWED_DOCUMENT_TYPES
     ]
     if invalid:
@@ -143,11 +146,13 @@ async def create_document_batch(
         db.add(job)
         await db.flush()
 
-        jobs.append(BatchJobItem(
-            id=job.job_id,
-            file_name=job.file_name or "",
-            status=job.status.value,
-        ))
+        jobs.append(
+            BatchJobItem(
+                id=job.job_id,
+                file_name=job.file_name or "",
+                status=job.status.value,
+            )
+        )
         job_ids.append(job.job_id)
 
     # --- dispatch workers -----------------------------------------
@@ -166,11 +171,12 @@ async def create_document_batch(
 # GET ONE
 # =========================================================
 
+
 @router.get("/{job_id}", response_model=DocumentJobOut)
 async def get_document_job(
-        job_id: str,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    job_id: str,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> DocumentJobOut:
     job = await _get_job_scoped(db, job_id, user)
     return job_to_out(job)
@@ -180,14 +186,15 @@ async def get_document_job(
 # LIST
 # =========================================================
 
+
 @router.get("", response_model=PaginatedResponse[DocumentListOut])
 async def list_document_jobs(
-        page: int = Query(1, ge=1),
-        items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
-        job_status: str | None = Query(None, alias="status"),
-        query: str | None = Query(None, description="Search in file_name"),
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    page: int = Query(1, ge=1),
+    items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
+    job_status: str | None = Query(None, alias="status"),
+    query: str | None = Query(None, description="Search in file_name"),
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[DocumentListOut]:
     p = parse_page(page, items)
 
@@ -210,9 +217,7 @@ async def list_document_jobs(
     total = (await db.scalar(count_stmt)) or 0
 
     stmt = (
-        base.order_by(DocumentOCRJob.created_at.desc())
-        .limit(p.limit)
-        .offset(p.offset)
+        base.order_by(DocumentOCRJob.created_at.desc()).limit(p.limit).offset(p.offset)
     )
     rows = list((await db.scalars(stmt)).all())
 
@@ -226,11 +231,12 @@ async def list_document_jobs(
 # DELETE
 # =========================================================
 
+
 @router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_document_job(
-        job_id: str,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    job_id: str,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> None:
     if user.role not in ("ADMIN", "SUPER_ADMIN"):
         raise HTTPException(403, "Only admins can delete document jobs.")
@@ -244,12 +250,13 @@ async def delete_document_job(
 # EXPORT
 # =========================================================
 
+
 @router.get("/{job_id}/export")
 async def export_document(
-        job_id: str,
-        format: Literal["json", "md", "txt"] = Query("json"),
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    job_id: str,
+    format: Literal["json", "md", "txt"] = Query("json"),
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     job = await _get_job_scoped(db, job_id, user)
 
@@ -260,7 +267,6 @@ async def export_document(
         )
 
     output = job.output or {}
-    blocks = output.get("blocks") or []
     title = output.get("title") or "document"
     safe_name = _safe_filename(job.file_name or title)
 
@@ -281,8 +287,11 @@ async def export_document(
 # HELPERS
 # =========================================================
 
+
 async def _get_job_scoped(
-        db: AsyncSession, job_id: str, user: CurrentUser,
+    db: AsyncSession,
+    job_id: str,
+    user: CurrentUser,
 ) -> DocumentOCRJob:
     stmt = select(DocumentOCRJob).where(DocumentOCRJob.job_id == job_id)
     if user.role != "SUPER_ADMIN":
@@ -301,8 +310,8 @@ def job_to_out(job: DocumentOCRJob) -> DocumentJobOut:
     if job.output:
         try:
             output = DocumentOutput.model_validate(job.output)
-        except Exception:
-            # Log and return raw — better than failing the whole GET
+        except ValidationError:
+            # Leave the output empty. This is better than failing the whole request.
             output = None
 
     document_type = None
@@ -315,7 +324,9 @@ def job_to_out(job: DocumentOCRJob) -> DocumentJobOut:
         user_id=job.user_id,
         source_url=job.source_url,
         file_name=job.file_name,
-        file_type=job.file_type.value if hasattr(job.file_type, "value") else job.file_type,
+        file_type=(
+            job.file_type.value if hasattr(job.file_type, "value") else job.file_type
+        ),
         file_size_bytes=job.file_size_bytes,
         status=job.status.value if hasattr(job.status, "value") else job.status,
         progress=job.progress,

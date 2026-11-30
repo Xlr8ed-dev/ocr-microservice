@@ -7,21 +7,17 @@ from app.models import (
     DocumentOCRRequest,
     DocumentOCRResponse,
 )
-
 from app.services.ai_service import (
     AIServiceError,
 )
-
 from app.services.sso_service import (
     SSOServiceError,
     get_user_package,
 )
-
 from app.utils.file_utils import (
     delete_file,
     download_file,
 )
-
 
 router = APIRouter()
 
@@ -59,6 +55,7 @@ operation.
 # =========================================================
 # API
 # =========================================================
+
 
 @router.post(
     "",
@@ -121,9 +118,7 @@ async def process_document(
 
         try:
 
-            package_details = await get_user_package(
-                request.user_id
-            )
+            package_details = await get_user_package(request.user_id)
 
         except SSOServiceError as exc:
 
@@ -138,27 +133,20 @@ async def process_document(
 
         try:
 
-            temp_file = await download_file(
-                request.file_url
-            )
+            temp_file = await download_file(request.file_url)
 
         except Exception as exc:
 
             raise HTTPException(
                 status_code=400,
-                detail=(
-                    f"Unable to download document: "
-                    f"{str(exc)}"
-                ),
+                detail=(f"Unable to download document: " f"{exc!s}"),
             ) from exc
 
         # -------------------------------------------------
         # Detect document type
         # -------------------------------------------------
 
-        file_type = detect_file_type(
-            temp_file
-        )
+        file_type = detect_file_type(temp_file)
 
         # -------------------------------------------------
         # Extract text
@@ -186,10 +174,7 @@ async def process_document(
 
             raise HTTPException(
                 status_code=422,
-                detail=(
-                    "No readable text could be extracted "
-                    "from the document"
-                ),
+                detail=("No readable text could be extracted " "from the document"),
             )
 
         # -------------------------------------------------
@@ -222,9 +207,7 @@ async def process_document(
         )
 
         if not isinstance(ai_output, dict):
-            ai_output = {
-                "result": ai_output
-            }
+            ai_output = {"result": ai_output}
 
         # -------------------------------------------------
         # Return result
@@ -233,18 +216,12 @@ async def process_document(
         return DocumentOCRResponse(
             success=True,
             txn_id=request.txn_id,
-            file_name=os.path.basename(
-                temp_file
-            ),
+            file_name=os.path.basename(temp_file),
             file_type=file_type,
             extracted_text=extracted_text,
             output=ai_output,
-            package=_get_package_name(
-                package_details
-            ),
-            ai_engine=ai_result.get(
-                "model"
-            ),
+            package=_get_package_name(package_details),
+            ai_engine=ai_result.get("model"),
         )
 
     except HTTPException:
@@ -261,10 +238,7 @@ async def process_document(
 
         raise HTTPException(
             status_code=500,
-            detail=(
-                f"Document processing failed: "
-                f"{str(exc)}"
-            ),
+            detail=(f"Document processing failed: " f"{exc!s}"),
         ) from exc
 
     finally:
@@ -281,6 +255,7 @@ async def process_document(
 # DOCUMENT TYPE
 # =========================================================
 
+
 def detect_file_type(
     file_path: str,
 ) -> str:
@@ -291,14 +266,10 @@ def detect_file_type(
     or file signature detection.
     """
 
-    extension = os.path.splitext(
-        file_path
-    )[1].lower()
+    extension = os.path.splitext(file_path)[1].lower()
 
     extension_map = {
-
         ".pdf": "pdf",
-
         ".jpg": "image",
         ".jpeg": "image",
         ".png": "image",
@@ -306,16 +277,11 @@ def detect_file_type(
         ".bmp": "image",
         ".tiff": "image",
         ".tif": "image",
-
         ".docx": "docx",
-
         ".xlsx": "xlsx",
         ".xls": "xls",
-
         ".csv": "csv",
-
         ".txt": "txt",
-
         ".html": "html",
         ".htm": "html",
     }
@@ -330,6 +296,7 @@ def detect_file_type(
 # DOCUMENT TEXT EXTRACTION
 # =========================================================
 
+
 class DocumentExtractionError(Exception):
     """
     Raised when local document extraction fails.
@@ -341,7 +308,6 @@ async def extract_document_text(
     file_path: str,
     file_type: str,
 ) -> str:
-
     """
     Extract text from a generic document.
 
@@ -354,9 +320,7 @@ async def extract_document_text(
 
     if not os.path.exists(file_path):
 
-        raise DocumentExtractionError(
-            f"Document does not exist: {file_path}"
-        )
+        raise DocumentExtractionError(f"Document does not exist: {file_path}")
 
     try:
 
@@ -366,9 +330,7 @@ async def extract_document_text(
 
         if file_type == "pdf":
 
-            return extract_pdf_text(
-                file_path
-            )
+            return extract_pdf_text(file_path)
 
         # -------------------------------------------------
         # Images
@@ -376,9 +338,7 @@ async def extract_document_text(
 
         if file_type == "image":
 
-            return extract_image_text(
-                file_path
-            )
+            return extract_image_text(file_path)
 
         # -------------------------------------------------
         # DOCX
@@ -386,9 +346,7 @@ async def extract_document_text(
 
         if file_type == "docx":
 
-            return extract_docx_text(
-                file_path
-            )
+            return extract_docx_text(file_path)
 
         # -------------------------------------------------
         # XLSX
@@ -396,9 +354,7 @@ async def extract_document_text(
 
         if file_type == "xlsx":
 
-            return extract_xlsx_text(
-                file_path
-            )
+            return extract_xlsx_text(file_path)
 
         # -------------------------------------------------
         # XLS
@@ -406,9 +362,7 @@ async def extract_document_text(
 
         if file_type == "xls":
 
-            return extract_xls_text(
-                file_path
-            )
+            return extract_xls_text(file_path)
 
         # -------------------------------------------------
         # CSV
@@ -416,9 +370,7 @@ async def extract_document_text(
 
         if file_type == "csv":
 
-            return extract_csv_text(
-                file_path
-            )
+            return extract_csv_text(file_path)
 
         # -------------------------------------------------
         # TXT
@@ -426,9 +378,7 @@ async def extract_document_text(
 
         if file_type == "txt":
 
-            return extract_txt_text(
-                file_path
-            )
+            return extract_txt_text(file_path)
 
         # -------------------------------------------------
         # HTML
@@ -436,13 +386,9 @@ async def extract_document_text(
 
         if file_type == "html":
 
-            return extract_html_text(
-                file_path
-            )
+            return extract_html_text(file_path)
 
-        raise DocumentExtractionError(
-            f"Unsupported document type: {file_type}"
-        )
+        raise DocumentExtractionError(f"Unsupported document type: {file_type}")
 
     except DocumentExtractionError:
         raise
@@ -450,13 +396,14 @@ async def extract_document_text(
     except Exception as exc:
 
         raise DocumentExtractionError(
-            f"Failed to extract document text: {str(exc)}"
+            f"Failed to extract document text: {exc!s}"
         ) from exc
 
 
 # =========================================================
 # PDF
 # =========================================================
+
 
 def extract_pdf_text(
     file_path: str,
@@ -466,9 +413,7 @@ def extract_pdf_text(
 
         import fitz
 
-        document = fitz.open(
-            file_path
-        )
+        document = fitz.open(file_path)
 
         pages = []
 
@@ -485,25 +430,21 @@ def extract_pdf_text(
 
             document.close()
 
-        return "\n\n".join(
-            pages
-        ).strip()
+        return "\n\n".join(pages).strip()
 
     except ImportError as exc:
 
-        raise DocumentExtractionError(
-            "PyMuPDF is not installed"
-        ) from exc
+        raise DocumentExtractionError("PyMuPDF is not installed") from exc
 
 
 # =========================================================
 # IMAGE
 # =========================================================
 
+
 def extract_image_text(
     file_path: str,
 ) -> str:
-
     """
     Generic image OCR.
 
@@ -515,12 +456,10 @@ def extract_image_text(
 
     try:
 
-        from PIL import Image
         import pytesseract
+        from PIL import Image
 
-        with Image.open(
-            file_path
-        ) as image:
+        with Image.open(file_path) as image:
 
             text = pytesseract.image_to_string(
                 image,
@@ -531,20 +470,17 @@ def extract_image_text(
 
     except ImportError as exc:
 
-        raise DocumentExtractionError(
-            "Pillow or pytesseract is not installed"
-        ) from exc
+        raise DocumentExtractionError("Pillow or pytesseract is not installed") from exc
 
     except pytesseract.TesseractNotFoundError as exc:
 
-        raise DocumentExtractionError(
-            "Tesseract OCR engine was not found"
-        ) from exc
+        raise DocumentExtractionError("Tesseract OCR engine was not found") from exc
 
 
 # =========================================================
 # DOCX
 # =========================================================
+
 
 def extract_docx_text(
     file_path: str,
@@ -554,9 +490,7 @@ def extract_docx_text(
 
         from docx import Document
 
-        document = Document(
-            file_path
-        )
+        document = Document(file_path)
 
         paragraphs = [
             paragraph.text
@@ -564,20 +498,17 @@ def extract_docx_text(
             if paragraph.text.strip()
         ]
 
-        return "\n".join(
-            paragraphs
-        ).strip()
+        return "\n".join(paragraphs).strip()
 
     except ImportError as exc:
 
-        raise DocumentExtractionError(
-            "python-docx is not installed"
-        ) from exc
+        raise DocumentExtractionError("python-docx is not installed") from exc
 
 
 # =========================================================
 # XLSX
 # =========================================================
+
 
 def extract_xlsx_text(
     file_path: str,
@@ -599,43 +530,30 @@ def extract_xlsx_text(
 
             for worksheet in workbook.worksheets:
 
-                rows.append(
-                    f"[Sheet: {worksheet.title}]"
-                )
+                rows.append(f"[Sheet: {worksheet.title}]")
 
-                for row in worksheet.iter_rows(
-                    values_only=True
-                ):
+                for row in worksheet.iter_rows(values_only=True):
 
-                    values = [
-                        str(value)
-                        for value in row
-                        if value is not None
-                    ]
+                    values = [str(value) for value in row if value is not None]
 
                     if values:
-                        rows.append(
-                            " | ".join(values)
-                        )
+                        rows.append(" | ".join(values))
 
         finally:
 
             workbook.close()
 
-        return "\n".join(
-            rows
-        ).strip()
+        return "\n".join(rows).strip()
 
     except ImportError as exc:
 
-        raise DocumentExtractionError(
-            "openpyxl is not installed"
-        ) from exc
+        raise DocumentExtractionError("openpyxl is not installed") from exc
 
 
 # =========================================================
 # XLS
 # =========================================================
+
 
 def extract_xls_text(
     file_path: str,
@@ -645,43 +563,32 @@ def extract_xls_text(
 
         import pandas as pd
 
-        excel_file = pd.ExcelFile(
-            file_path
-        )
+        excel_file = pd.ExcelFile(file_path)
 
         rows = []
 
         for sheet_name in excel_file.sheet_names:
 
-            rows.append(
-                f"[Sheet: {sheet_name}]"
-            )
+            rows.append(f"[Sheet: {sheet_name}]")
 
             dataframe = pd.read_excel(
                 file_path,
                 sheet_name=sheet_name,
             )
 
-            rows.append(
-                dataframe.to_string(
-                    index=False
-                )
-            )
+            rows.append(dataframe.to_string(index=False))
 
-        return "\n\n".join(
-            rows
-        ).strip()
+        return "\n\n".join(rows).strip()
 
     except ImportError as exc:
 
-        raise DocumentExtractionError(
-            "pandas/xlrd is not installed"
-        ) from exc
+        raise DocumentExtractionError("pandas/xlrd is not installed") from exc
 
 
 # =========================================================
 # CSV
 # =========================================================
+
 
 def extract_csv_text(
     file_path: str,
@@ -691,24 +598,19 @@ def extract_csv_text(
 
         import pandas as pd
 
-        dataframe = pd.read_csv(
-            file_path
-        )
+        dataframe = pd.read_csv(file_path)
 
-        return dataframe.to_string(
-            index=False
-        ).strip()
+        return dataframe.to_string(index=False).strip()
 
     except ImportError as exc:
 
-        raise DocumentExtractionError(
-            "pandas is not installed"
-        ) from exc
+        raise DocumentExtractionError("pandas is not installed") from exc
 
 
 # =========================================================
 # TXT
 # =========================================================
+
 
 def extract_txt_text(
     file_path: str,
@@ -727,14 +629,13 @@ def extract_txt_text(
 
     except Exception as exc:
 
-        raise DocumentExtractionError(
-            f"Unable to read text file: {str(exc)}"
-        ) from exc
+        raise DocumentExtractionError(f"Unable to read text file: {exc!s}") from exc
 
 
 # =========================================================
 # HTML
 # =========================================================
+
 
 def extract_html_text(
     file_path: str,
@@ -758,20 +659,17 @@ def extract_html_text(
             "html.parser",
         )
 
-        return soup.get_text(
-            separator="\n"
-        ).strip()
+        return soup.get_text(separator="\n").strip()
 
     except ImportError as exc:
 
-        raise DocumentExtractionError(
-            "beautifulsoup4 is not installed"
-        ) from exc
+        raise DocumentExtractionError("beautifulsoup4 is not installed") from exc
 
 
 # =========================================================
 # AI PROCESSING
 # =========================================================
+
 
 async def process_document_with_ai(
     *,
@@ -781,7 +679,6 @@ async def process_document_with_ai(
     user_details: dict[str, Any],
     package_details: dict[str, Any],
 ) -> dict[str, Any]:
-
     """
     Send extracted document text to AI service.
 
@@ -846,10 +743,10 @@ Process the document according to the requested operation.
 # PACKAGE HELPER
 # =========================================================
 
+
 def _get_package_name(
     package_details: dict[str, Any],
 ) -> str | None:
-
     """
     Extract package name without assuming the exact SSO
     response structure.

@@ -31,6 +31,7 @@ SAMPLE_TAIL_CHARS = int(MAX_DIGEST_CHARS * 0.20)  # 6_400
 # DOCUMENT DIGEST
 # =========================================================
 
+
 def blocks_to_digest(output: dict) -> str:
     """Convert `output.blocks[]` into a compact text digest.
 
@@ -49,7 +50,8 @@ def blocks_to_digest(output: dict) -> str:
 
     logger.info(
         "analysis_input: digest over cap (%d > %d), sampling",
-        len(full), MAX_DIGEST_CHARS,
+        len(full),
+        MAX_DIGEST_CHARS,
     )
     return _sample_digest(blocks)
 
@@ -165,9 +167,7 @@ def _sample_digest(blocks: list[dict]) -> str:
             + "\n".join(heading_parts)
         )
     if tail_parts:
-        parts.append(
-            "[... end of document ...]\n\n" + "\n\n".join(tail_parts)
-        )
+        parts.append("[... end of document ...]\n\n" + "\n\n".join(tail_parts))
 
     return "\n\n".join(parts)
 
@@ -175,6 +175,7 @@ def _sample_digest(blocks: list[dict]) -> str:
 # =========================================================
 # IMAGE DIGEST
 # =========================================================
+
 
 def image_output_to_digest(output: dict | None) -> str:
     """Render image OCR output as compact JSON text.

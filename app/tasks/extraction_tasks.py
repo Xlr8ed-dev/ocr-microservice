@@ -11,10 +11,8 @@ Every status transition also refreshes the parent Batch counters so the
 FE batch progress screen reflects the change on the next poll.
 """
 
-import asyncio
-import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 
@@ -22,14 +20,9 @@ from app.clients.ai import AIServiceError, unwrap_ai_response
 from app.clients.http import clients
 from app.database import AsyncSessionLocal
 from app.models import (
-    DocumentFileType,
-    DocumentOCRJob,
-    DocumentOCRStatus,
     Extraction,
     ExtractionJobType,
     ExtractionStatus,
-    ImageOCRJob,
-    ImageOCRStatus,
     Template,
 )
 from app.services.batch_service import refresh_batch_counters
@@ -69,6 +62,7 @@ COST_PER_EXTRACTION_INR = 3.0
 # CELERY TASK
 # =========================================================
 
+
 @celery_app.task(
     bind=True,
     name="extraction.run",
@@ -85,6 +79,7 @@ def run_extraction(self, extraction_id: str) -> dict:
 # =========================================================
 # MAIN LOGIC
 # =========================================================
+
 
 async def _do_run_extraction(extraction_id: str) -> dict:
     await clients.startup()
@@ -103,14 +98,16 @@ async def _do_run_extraction(extraction_id: str) -> dict:
                 if extraction.ocr_job_type == ExtractionJobType.DOCUMENT
                 else ExtractionStatus.EXTRACTING
             )
-            extraction.started_at = datetime.now(timezone.utc)
+            extraction.started_at = datetime.now(UTC)
             await db.commit()
 
             template = await db.scalar(
                 select(Template).where(Template.id == extraction.template_id)
             )
             if not template:
-                await _fail(extraction_id, f"Template not found: {extraction.template_id}")
+                await _fail(
+                    extraction_id, f"Template not found: {extraction.template_id}"
+                )
                 return {"status": "failed", "extraction_id": extraction_id}
 
             # Snapshot data we need outside the session
@@ -127,11 +124,21 @@ async def _do_run_extraction(extraction_id: str) -> dict:
         # --- 2. Dispatch by file type -------------------------------
         if job_type == ExtractionJobType.IMAGE:
             return await _run_image_path(
-                extraction_id, batch_id, file_url, template_name, template_desc, fields,
+                extraction_id,
+                batch_id,
+                file_url,
+                template_name,
+                template_desc,
+                fields,
             )
         elif job_type == ExtractionJobType.DOCUMENT:
             return await _run_document_path(
-                extraction_id, batch_id, file_url, template_name, template_desc, fields,
+                extraction_id,
+                batch_id,
+                file_url,
+                template_name,
+                template_desc,
+                fields,
             )
         else:
             await _fail(extraction_id, f"Unknown ocr_job_type: {job_type}")
@@ -145,18 +152,19 @@ async def _do_run_extraction(extraction_id: str) -> dict:
 # IMAGE PATH
 # =========================================================
 
+
 async def _run_image_path(
-        extraction_id: str,
-        batch_id: str,
-        file_url: str,
-        template_name: str,
-        template_desc: str,
-        fields: list[dict],
+    extraction_id: str,
+    batch_id: str,
+    file_url: str,
+    template_name: str,
+    template_desc: str,
+    fields: list[dict],
 ) -> dict:
     # --- pre-flight blurry check ---
     try:
         blurry, avg_conf = await is_blurry(file_url)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - a failed check must not stop OCR
         logger.warning("blurry check failed (proceeding): %s", exc)
         blurry, avg_conf = False, 1.0
 
@@ -167,8 +175,10 @@ async def _run_image_path(
             )
             if extraction:
                 extraction.status = ExtractionStatus.BLURRY
-                extraction.error = f"Image appears blurry (avg confidence {avg_conf:.2f})"
-                extraction.completed_at = datetime.now(timezone.utc)
+                extraction.error = (
+                    f"Image appears blurry (avg confidence {avg_conf:.2f})"
+                )
+                extraction.completed_at = datetime.now(UTC)
                 await db.commit()
 
                 await refresh_batch_counters(db, batch_id)
@@ -203,13 +213,14 @@ async def _run_image_path(
 # DOCUMENT PATH
 # =========================================================
 
+
 async def _run_document_path(
-        extraction_id: str,
-        batch_id: str,
-        file_url: str,
-        template_name: str,
-        template_desc: str,
-        fields: list[dict],
+    extraction_id: str,
+    batch_id: str,
+    file_url: str,
+    template_name: str,
+    template_desc: str,
+    fields: list[dict],
 ) -> dict:
     # --- 1. text extraction ---
     try:
@@ -289,8 +300,16 @@ async def _run_document_path(
     ai_tokens_out += int(usage.get("completion_tokens", 0) or 0)
 
     result = parse_extraction_result(data, fields)
-    await _finalize(extraction_id, batch_id, result, fields, usage, ai_calls=ai_calls,
-                    ai_tokens_in=ai_tokens_in, ai_tokens_out=ai_tokens_out)
+    await _finalize(
+        extraction_id,
+        batch_id,
+        result,
+        fields,
+        usage,
+        ai_calls=ai_calls,
+        ai_tokens_in=ai_tokens_in,
+        ai_tokens_out=ai_tokens_out,
+    )
 
     return {"status": "completed", "extraction_id": extraction_id}
 
@@ -299,29 +318,37 @@ async def _run_document_path(
 # FINALIZATION
 # =========================================================
 
+
 async def _finalize(
-        extraction_id: str,
-        batch_id: str,
-        result: dict,
-        fields: list[dict],
-        usage: dict,
-        *,
-        ai_calls: int = 1,
-        ai_tokens_in: int | None = None,
-        ai_tokens_out: int | None = None,
+    extraction_id: str,
+    batch_id: str,
+    result: dict,
+    fields: list[dict],
+    usage: dict,
+    *,
+    ai_calls: int = 1,
+    ai_tokens_in: int | None = None,
+    ai_tokens_out: int | None = None,
 ) -> None:
     """Write the extraction result and set the final status."""
     min_conf = compute_min_confidence(result, fields)
     review_needed = min_conf < REVIEW_THRESHOLD
     final_status = (
-        ExtractionStatus.NEEDS_REVIEW if review_needed
-        else ExtractionStatus.COMPLETED
+        ExtractionStatus.NEEDS_REVIEW if review_needed else ExtractionStatus.COMPLETED
     )
 
     # Use provided totals for multi-stage (documents); derive from usage
     # otherwise (images = 1 AI call).
-    tokens_in = ai_tokens_in if ai_tokens_in is not None else int(usage.get("prompt_tokens", 0) or 0)
-    tokens_out = ai_tokens_out if ai_tokens_out is not None else int(usage.get("completion_tokens", 0) or 0)
+    tokens_in = (
+        ai_tokens_in
+        if ai_tokens_in is not None
+        else int(usage.get("prompt_tokens", 0) or 0)
+    )
+    tokens_out = (
+        ai_tokens_out
+        if ai_tokens_out is not None
+        else int(usage.get("completion_tokens", 0) or 0)
+    )
 
     async with AsyncSessionLocal() as db:
         extraction = await db.scalar(
@@ -335,7 +362,7 @@ async def _finalize(
         extraction.min_confidence = min_conf
         extraction.review_needed = review_needed
         extraction.status = final_status
-        extraction.completed_at = datetime.now(timezone.utc)
+        extraction.completed_at = datetime.now(UTC)
         extraction.ai_calls = ai_calls
         extraction.ai_tokens_in = tokens_in
         extraction.ai_tokens_out = tokens_out
@@ -348,7 +375,9 @@ async def _finalize(
 
     logger.info(
         "extraction complete id=%s status=%s min_conf=%.2f",
-        extraction_id, final_status.value, min_conf,
+        extraction_id,
+        final_status.value,
+        min_conf,
     )
 
 
@@ -361,7 +390,7 @@ async def _fail(extraction_id: str, error: str) -> None:
             if extraction:
                 extraction.status = ExtractionStatus.FAILED
                 extraction.error = error[:2000]
-                extraction.completed_at = datetime.now(timezone.utc)
+                extraction.completed_at = datetime.now(UTC)
                 batch_id = extraction.batch_id
                 await db.commit()
 
@@ -376,9 +405,11 @@ async def _fail(extraction_id: str, error: str) -> None:
 # AI CALL HELPERS
 # =========================================================
 
+
 async def _post_ai(path: str, payload: dict) -> dict:
     """POST to the AI service and return parsed JSON. Raises AIServiceError."""
     import httpx
+
     assert clients.ai is not None, "AI client not initialised"
     try:
         response = await clients.ai.post(path, json=payload)
@@ -405,6 +436,7 @@ async def _post_ai(path: str, payload: dict) -> dict:
 # =========================================================
 # TEXT RENDERING FOR DOCUMENT PATH
 # =========================================================
+
 
 def _blocks_to_text(blocks: list[dict], max_chars: int = 32000) -> str:
     """Render blocks to a compact text digest for the extraction call.
@@ -438,7 +470,9 @@ def _render_block(b: dict) -> str:
         return b.get("text", "").strip()
     if t == "list":
         marker = "1." if b.get("ordered") else "-"
-        return "\n".join(f"{marker} {str(i).strip()}" for i in (b.get("items") or []) if i)
+        return "\n".join(
+            f"{marker} {str(i).strip()}" for i in (b.get("items") or []) if i
+        )
     if t == "table":
         cols = b.get("columns") or []
         rows = b.get("rows") or []

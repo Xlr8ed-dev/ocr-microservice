@@ -1,8 +1,4 @@
-from typing import Generic, TypeVar
-
-from pydantic import BaseModel, Field
-
-T = TypeVar("T")
+from pydantic import BaseModel
 
 
 class StatusResponse(BaseModel):
@@ -25,7 +21,7 @@ class PaginationMeta(BaseModel):
     has_previous: bool
 
 
-class PaginatedResponse(BaseModel, Generic[T]):
+class PaginatedResponse[T](BaseModel):
     status: str = "success"
     data: list[T]
     pagination: PaginationMeta

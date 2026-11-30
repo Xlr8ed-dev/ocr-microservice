@@ -22,8 +22,7 @@ async def _post(path: str, body: dict) -> dict[str, Any]:
         raise SSOServiceError("SSO request timed out") from exc
     except httpx.HTTPStatusError as exc:
         raise SSOServiceError(
-            f"SSO returned {exc.response.status_code}: "
-            f"{exc.response.text[:300]}"
+            f"SSO returned {exc.response.status_code}: " f"{exc.response.text[:300]}"
         ) from exc
     except httpx.RequestError as exc:
         raise SSOServiceError("Unable to connect to SSO service") from exc
@@ -37,6 +36,7 @@ async def _post(path: str, body: dict) -> dict[str, Any]:
 # =========================================================
 # USER LOOKUP — needed today for agent_name resolution
 # =========================================================
+
 
 async def get_user(user_id: int) -> dict[str, Any]:
     """Return {id, first_name, last_name, role, admin_id, company_name, is_active}.
@@ -60,6 +60,7 @@ async def get_users_bulk(user_ids: list[int]) -> dict[int, dict[str, Any]]:
 # USER + PACKAGE (one call, no quota consumption)
 # =========================================================
 
+
 async def get_user_and_package(user_id: int) -> dict[str, Any]:
     """One-shot fetch of user + active package.
     Shape: {user: {...}, package: {...} | null}
@@ -70,6 +71,7 @@ async def get_user_and_package(user_id: int) -> dict[str, Any]:
 # =========================================================
 # QUOTA — Phase 2+ (kept here so the shape is defined)
 # =========================================================
+
 
 async def check_quota(admin_id: int, kind: str = "ocr") -> dict[str, Any]:
     """Returns {allowed: bool, remaining: int, reason: str | None}."""

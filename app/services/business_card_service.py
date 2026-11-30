@@ -13,7 +13,6 @@ from typing import Any
 
 from app.schemas.ocr import AddressOCR, OCRResult
 
-
 # =========================================================
 # SYSTEM PROMPT
 # =========================================================
@@ -59,6 +58,7 @@ BUSINESS_CARD_PROMPT = """You are an OCR-to-JSON extractor for visiting cards. R
 # PARSE AI RESPONSE → OCRResult
 # =========================================================
 
+
 def parse_ai_response_to_ocr_result(
     ai_response: dict[str, Any] | None,
 ) -> OCRResult | None:
@@ -85,12 +85,14 @@ def parse_ai_response_to_ocr_result(
         for index, address in enumerate(address_data):
             if not isinstance(address, dict):
                 continue
-            addresses.append(AddressOCR(
-                id=address.get("id", index),
-                address=address.get("address", ""),
-                state=address.get("state", ""),
-                country=address.get("country", ""),
-            ))
+            addresses.append(
+                AddressOCR(
+                    id=address.get("id", index),
+                    address=address.get("address", ""),
+                    state=address.get("state", ""),
+                    country=address.get("country", ""),
+                )
+            )
 
     return OCRResult(
         name=data.get("name", ""),
@@ -106,6 +108,7 @@ def parse_ai_response_to_ocr_result(
 # =========================================================
 # MERGE FRONT + BACK
 # =========================================================
+
 
 def merge_ocr_results(
     front: OCRResult | None,
@@ -128,6 +131,7 @@ def merge_ocr_results(
 # =========================================================
 # HELPERS
 # =========================================================
+
 
 def _merge_lists(first: list[str], second: list[str]) -> list[str]:
     result: list[str] = []
@@ -157,12 +161,14 @@ def _merge_addresses(
         if key in seen:
             continue
         seen.add(key)
-        result.append(AddressOCR(
-            id=len(result),
-            address=address.address,
-            state=address.state,
-            country=address.country,
-        ))
+        result.append(
+            AddressOCR(
+                id=len(result),
+                address=address.address,
+                state=address.state,
+                country=address.country,
+            )
+        )
 
     return result
 
@@ -170,8 +176,4 @@ def _merge_addresses(
 def _string_list(value: Any) -> list[str]:
     if not isinstance(value, list):
         return []
-    return [
-        str(item)
-        for item in value
-        if item is not None and str(item).strip()
-    ]
+    return [str(item) for item in value if item is not None and str(item).strip()]

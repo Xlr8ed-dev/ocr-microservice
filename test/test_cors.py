@@ -12,10 +12,10 @@ from fastapi.testclient import TestClient
 from app.config import parse_allowed_origins, settings
 from app.main import app
 
-
 # ---------------------------------------------------------
 # Parsing CORS_ALLOWED_ORIGINS
 # ---------------------------------------------------------
+
 
 def test_parses_json_array():
     raw = '["https://qa-apis.nexby.ai","http://localhost:3000"]'
@@ -34,7 +34,7 @@ def test_parses_comma_separated_list():
 
 
 def test_strips_quotes_whitespace_and_trailing_slashes():
-    raw = '[" https://qa-apis.nexby.ai/ ", \'http://localhost:3000/\']'
+    raw = "[\" https://qa-apis.nexby.ai/ \", 'http://localhost:3000/']"
     assert parse_allowed_origins(raw) == [
         "https://qa-apis.nexby.ai",
         "http://localhost:3000",
@@ -80,6 +80,7 @@ def test_settings_reads_env_value():
 # Middleware behaviour
 # ---------------------------------------------------------
 
+
 def test_preflight_allows_configured_origin_and_credentials():
     origins = settings.cors_allowed_origins
     assert origins, "CORS_ALLOWED_ORIGINS must be set for the middleware to run"
@@ -110,9 +111,10 @@ def test_preflight_allows_configured_origin_and_credentials():
     ):
         assert header in allowed_headers
 
-    assert "content-disposition" not in response.headers.get(
-        "access-control-expose-headers", ""
-    ).lower()  # expose headers are sent on the actual response, not preflight
+    assert (
+        "content-disposition"
+        not in response.headers.get("access-control-expose-headers", "").lower()
+    )  # expose headers are sent on the actual response, not preflight
 
 
 def test_unconfigured_origin_is_rejected():

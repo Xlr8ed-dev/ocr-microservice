@@ -1,0 +1,172 @@
+# QA stack. Run from the repo root:
+#   ./deployment/manage.sh qa deploy
+#
+# Services: api (FastAPI), celery-worker (runs queued tasks) and redis (the
+# Celery queue). There is no celery-beat: this project has no repeating tasks.
+# PostgreSQL is hosted elsewhere. DATABASE_HOST in .env must work from inside a
+# container, where "localhost" means the container itself. For a database on
+# this server, use host.docker.internal.
+#
+# .env reaches the containers through `env_file`. `environment` below holds the
+# values that differ for this stack, and it wins over .env.
+# manage.sh also uses .env to fill in the ${...} values in this file.
+# Paths are relative to this file's folder, so the repo root is ../..
+#
+# Keep this file and ../prod/docker-compose.yml in step.
+
+# A unique project name, so `down --remove-orphans` and the image cleanup in
+# manage.sh only ever touch this project's containers and images.
+name: ocr-service-qa
+
+# Shared by the two app services (they run the same image).
+x-app: &app
+  image: ocr-service:qa
+  restart: unless-stopped
+  env_file:
+    - ../../.env
+  environment: &app-env
+    ENVIRONMENT: staging
+    # Inside the compose network, redis is reached by its service name.
+    CELERY_BROKER_URL: redis://redis:6379/0
+    CELERY_RESULT_BACKEND: redis://redis:6379/0
+    # Tasks must go to the worker, never run inside the API.
+    CELERY_TASK_ALWAYS_EAGER: "false"
+  # Keeps container logs from filling the disk: 5 files of 10 MB each.
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+  networks:
+    - ocr-network
+  # Lets a container reach a database on this server's host by the name
+  # host.docker.internal. Linux needs this line. Docker Desktop has it built in.
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+services:
+  api:
+    <<: *app
+    # Only `api` builds the image. The worker reuses it.
+    build:
+      context: ../..
+      dockerfile: deployment/base/Dockerfile
+      target: runtime
+      # manage.sh deletes old images by this label, so it never deletes images
+      # that belong to other projects.
+      labels:
+        ocr-service.project: ocr-service-qa
+    container_name: ocr-api-qa
+    environment:
+      <<: *app-env
+      # Each API process can open up to 30 database connections. Check the
+      # database's connection limit before raising this.
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-2}
+      # Which proxies may tell the app the visitor's real address. A proxy on
+      # this server arrives from a private Docker address. This is safe only
+      # because the port below is open to this server alone.
+      UVICORN_FORWARDED_ALLOW_IPS: ${UVICORN_FORWARDED_ALLOW_IPS:-127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      # The path in front of the API when a proxy serves it under one, such as
+      # /ocr. The proxy must remove that path before passing the request on.
+      UVICORN_ROOT_PATH: ${UVICORN_ROOT_PATH:-}
+      UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN: "30"
+    # Open on 127.0.0.1 only, so just a reverse proxy on this server can reach
+    # it. The port inside the container is always 8000.
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
+        reservations:
+          memory: 256M
+    # Longer than UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN, so requests can finish.
+    stop_grace_period: 45s
+
+  celery-worker:
+    <<: *app
+    container_name: ocr-celery-worker-qa
+    # Never pull: the image is built by `api`, not downloaded.
+    pull_policy: never
+    environment:
+      <<: *app-env
+      # Stops each Tesseract run from using every CPU. Several tasks at once
+      # would otherwise slow each other down.
+      OMP_THREAD_LIMIT: "1"
+    # --concurrency is how many tasks run at once. OCR of large files needs a
+    # lot of memory, so raise the memory limit if you raise this.
+    command:
+      - celery
+      - -A
+      - app.tasks.celery_app:celery_app
+      - worker
+      - --loglevel=INFO
+      - --concurrency=${CELERY_CONCURRENCY:-2}
+    # The image's health check calls the API, which a worker does not serve.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - celery -A app.tasks.celery_app:celery_app inspect ping -d celery@$$HOSTNAME -t 5
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 40s
+      start_interval: 5s
+    depends_on:
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+        reservations:
+          memory: 512M
+    # Gives a running task time to finish before the container stops. A task
+    # that is cut off goes back to the queue.
+    stop_grace_period: 60s
+
+  redis:
+    image: redis:8-alpine
+    container_name: ocr-redis-qa
+    restart: unless-stopped
+    logging: *logging
+    # Redis holds the task queue, so it must never delete data to free memory.
+    # `noeviction` refuses new writes when full instead. maxmemory is below the
+    # container limit. The append-only file loses at most 1 second on a restart.
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - 384mb
+      - --maxmemory-policy
+      - noeviction
+    # No published port. To look inside: ./deployment/manage.sh qa exec redis redis-cli
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+    networks:
+      - ocr-network
+
+networks:
+  ocr-network:
+
+# Survives `down` and rebuilds. `down -v` deletes it, and any queued tasks.
+volumes:
+  redis-data:

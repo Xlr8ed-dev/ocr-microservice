@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 # INTERNAL HELPERS
 # =========================================================
 
+
 def _normalise_email(raw: str | None) -> str:
     """Lowercase, strip. Empty string if nothing."""
     return (raw or "").strip().lower()
@@ -41,10 +42,10 @@ def _identity_clause(email: str, phone: str):
 
 
 async def _find_matches(
-        db: AsyncSession,
-        visitor: Visitor,
-        email: str,
-        phone: str,
+    db: AsyncSession,
+    visitor: Visitor,
+    email: str,
+    phone: str,
 ) -> list[Visitor]:
     """Return all other non-deleted visitors in the same admin scope
     that share email or phone with `visitor`."""
@@ -62,12 +63,14 @@ async def _find_matches(
 
 
 async def release_original_if_alone(
-        db: AsyncSession,
-        original_txn_id: str,
+    db: AsyncSession,
+    original_txn_id: str,
 ) -> None:
     """If no other non-deleted visitor points at this original, clear its flag."""
     remaining = await db.scalar(
-        select(func.count()).select_from(Visitor).where(
+        select(func.count())
+        .select_from(Visitor)
+        .where(
             Visitor.duplicate_of == original_txn_id,
             Visitor.deleted_at.is_(None),
         )
@@ -75,9 +78,7 @@ async def release_original_if_alone(
     if remaining:
         return
 
-    original = await db.scalar(
-        select(Visitor).where(Visitor.txn_Id == original_txn_id)
-    )
+    original = await db.scalar(select(Visitor).where(Visitor.txn_Id == original_txn_id))
     if original and original.is_duplicate and original.duplicate_of is None:
         original.is_duplicate = False
         await db.flush()
@@ -87,9 +88,10 @@ async def release_original_if_alone(
 # MAIN ENTRY POINT
 # =========================================================
 
+
 async def compute_duplicate(
-        db: AsyncSession,
-        visitor: Visitor,
+    db: AsyncSession,
+    visitor: Visitor,
 ) -> None:
     """Compute and store duplicate flags for `visitor`.
 
@@ -165,13 +167,17 @@ async def compute_duplicate(
     await db.flush()
     logger.info(
         "compute_duplicate txn=%s is_duplicate=%s duplicate_of=%s related=%s",
-        visitor.txn_Id, visitor.is_duplicate, visitor.duplicate_of, new_related,
+        visitor.txn_Id,
+        visitor.is_duplicate,
+        visitor.duplicate_of,
+        new_related,
     )
 
 
 # =========================================================
 # CLEAR FLAGS (helper)
 # =========================================================
+
 
 async def _clear_flags(db: AsyncSession, visitor: Visitor) -> None:
     """If the visitor was a duplicate, clear its flag and release the original."""

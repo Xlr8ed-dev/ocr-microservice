@@ -1,12 +1,13 @@
 import os
-import json
 from typing import Any
 
 import httpx
 
 AI_SERVICE_URL = os.getenv("AI_SERVICE_URL", "http://192.168.1.34:8000/")
 AI_SERVICE_TIMEOUT = float(os.getenv("AI_SERVICE_TIMEOUT", "120"))
-AI_SERVICE_API_KEY = os.getenv("AI_SERVICE_API_KEY", "c65a00b89feb8b8e04d0226271994703ebb16b05")
+AI_SERVICE_API_KEY = os.getenv(
+    "AI_SERVICE_API_KEY", "c65a00b89feb8b8e04d0226271994703ebb16b05"
+)
 
 OCR_RESPONSE_SCHEMA = {
     "type": "object",
@@ -31,7 +32,15 @@ OCR_RESPONSE_SCHEMA = {
         },
         "websites": {"type": "array", "items": {"type": "string"}},
     },
-    "required": ["name", "designation", "company", "emails", "phones", "address", "websites"],
+    "required": [
+        "name",
+        "designation",
+        "company",
+        "emails",
+        "phones",
+        "address",
+        "websites",
+    ],
 }
 
 
@@ -40,9 +49,9 @@ class AIServiceError(Exception):
 
 
 def build_vision_payload(
-        prompt: str,
-        image_url: str,
-        image_side: str | None = None,
+    prompt: str,
+    image_url: str,
+    image_side: str | None = None,
 ) -> dict:
     full_prompt = prompt
 
@@ -58,7 +67,7 @@ def build_vision_payload(
                         "type": "text",
                         "text": full_prompt,
                     }
-                ]
+                ],
             },
             {
                 "role": "user",
@@ -82,12 +91,12 @@ def build_vision_payload(
 
 
 async def process_image(
-        image_url: str,
-        prompt: str,
-        txn_id: str,
-        user_details: dict[str, Any],
-        package_details: dict[str, Any],
-        image_side: str | None = None,
+    image_url: str,
+    prompt: str,
+    txn_id: str,
+    user_details: dict[str, Any],
+    package_details: dict[str, Any],
+    image_side: str | None = None,
 ) -> dict[str, Any]:
     if not image_url:
         raise AIServiceError("Image URL is empty")
@@ -112,7 +121,9 @@ async def process_image(
     except httpx.TimeoutException as exc:
         raise AIServiceError("AI service request timed out") from exc
     except httpx.HTTPStatusError as exc:
-        raise AIServiceError(f"AI service returned status {exc.response.status_code}: {exc.response.text}") from exc
+        raise AIServiceError(
+            f"AI service returned status {exc.response.status_code}: {exc.response.text}"
+        ) from exc
     except httpx.RequestError as exc:
         raise AIServiceError("Unable to connect to AI service") from exc
     except ValueError as exc:

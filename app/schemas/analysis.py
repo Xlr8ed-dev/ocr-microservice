@@ -8,26 +8,30 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
 # =========================================================
 # CREATE REQUESTS
 # =========================================================
+
 
 class DocumentAnalyzeRequest(BaseModel):
     categories: list[str] | None = Field(
         default=None,
         description="Override the default category list. "
-                    "If omitted, the service uses its built-in list.",
+        "If omitted, the service uses its built-in list.",
     )
     max_words: int = Field(
-        default=250, ge=50, le=1000,
+        default=250,
+        ge=50,
+        le=1000,
         description="Target length of the summary in words.",
     )
 
 
 class ImageAnalyzeRequest(BaseModel):
     max_words: int = Field(
-        default=100, ge=30, le=300,
+        default=100,
+        ge=30,
+        le=300,
         description="Target length of the summary in words.",
     )
 
@@ -35,6 +39,7 @@ class ImageAnalyzeRequest(BaseModel):
 # =========================================================
 # ACCEPTED (202 responses)
 # =========================================================
+
 
 class AnalysisAccepted(BaseModel):
     status: str = "success"
@@ -46,6 +51,7 @@ class AnalysisAccepted(BaseModel):
 # =========================================================
 # OUTPUT
 # =========================================================
+
 
 class DocumentAnalysisOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)

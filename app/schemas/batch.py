@@ -9,13 +9,14 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-
 # =========================================================
 # FILE INPUT
 # =========================================================
 
+
 class FileInput(BaseModel):
     """One file to be uploaded in a batch."""
+
     url: str = Field(..., description="S3 (or similar) URL of the uploaded file")
     file_name: str = Field(..., description="Original filename, for display")
     file_type: str = Field(
@@ -28,8 +29,10 @@ class FileInput(BaseModel):
 # JOB LIST ITEM (returned immediately after create)
 # =========================================================
 
+
 class BatchJobItem(BaseModel):
     """One child job in the create response."""
+
     id: str = Field(..., description="The child job's id (job_id or extraction_id)")
     file_name: str
     status: str = Field(..., description="Initial status — usually 'pending'")
@@ -38,6 +41,7 @@ class BatchJobItem(BaseModel):
 # =========================================================
 # CREATE RESPONSE (202 from all three POSTs)
 # =========================================================
+
 
 class BatchCreatedResponse(BaseModel):
     status: str = "success"
@@ -50,8 +54,10 @@ class BatchCreatedResponse(BaseModel):
 # BATCH DETAIL (for GET /batch/{id})
 # =========================================================
 
+
 class BatchJobStatusItem(BaseModel):
     """One child job's current state, shown on the progress screen."""
+
     id: str
     file_name: str
     status: str
@@ -61,6 +67,7 @@ class BatchJobStatusItem(BaseModel):
 
 class BatchOut(BaseModel):
     """Full batch state — aggregate counters + per-file rows."""
+
     batch_id: str
     kind: str  # document | image | extraction
     template_id: str | None = None
@@ -82,6 +89,7 @@ class BatchOut(BaseModel):
 
 class BatchListItem(BaseModel):
     """Lightweight batch for the history / recent uploads list."""
+
     batch_id: str
     kind: str
     template_id: str | None = None

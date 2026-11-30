@@ -1,11 +1,13 @@
+from pydantic import ValidationError
+
 from app.schemas import (
+    DocumentJobOut,
     DocumentOutput,
     HeadingBlock,
-    ParagraphBlock,
-    TableBlock,
-    DocumentJobOut,
     ImageJobOut,
     ImageTypeListOut,
+    ParagraphBlock,
+    TableBlock,
 )
 
 
@@ -49,7 +51,7 @@ def test_bad_block_rejected():
     try:
         DocumentOutput.model_validate({"blocks": [{"type": "heading"}]})
         print("ERROR: should have raised")
-    except Exception:
+    except ValidationError:
         print("Correctly rejected malformed block")
 
 

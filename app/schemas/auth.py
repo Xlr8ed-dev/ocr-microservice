@@ -8,7 +8,7 @@ class CurrentUserOut(BaseModel):
     The internal `dependencies.CurrentUser` dataclass mirrors this."""
 
     id: int
-    role: str                       # SUPER_ADMIN | ADMIN | AGENT
+    role: str  # SUPER_ADMIN | ADMIN | AGENT
     admin_id: int
     agent_id: int | None = None
     company_name: str | None = None
@@ -49,6 +49,7 @@ class AuthUserProfile(BaseModel):
 # =========================================================
 # /users/me ENVELOPE (nexby-auth-service)
 # =========================================================
+
 
 class AuthMeUser(BaseModel):
     id: uuid.UUID

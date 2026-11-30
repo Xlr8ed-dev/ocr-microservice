@@ -6,13 +6,16 @@ from starlette.requests import Request
 
 from app.database import engine
 from app.models import (
+    DocumentOCRJob,
     Event,
-    Visitor,
+    Extraction,
+    ImageOCRJob,
     OCRJob,
     OpenAIUsageLog,
-    WorkflowRun, DocumentOCRJob, ImageOCRJob, Template, Extraction,
+    Template,
+    Visitor,
+    WorkflowRun,
 )
-
 
 # =========================================================
 # AUTH BACKEND
@@ -20,6 +23,7 @@ from app.models import (
 # Simple username/password auth for Phase 0.
 # Later: swap to SSO — verify a Bearer token from the
 # sso service and check role == ADMIN.
+
 
 class AdminAuth(AuthenticationBackend):
     async def login(self, request: Request) -> bool:
@@ -47,6 +51,7 @@ class AdminAuth(AuthenticationBackend):
 # EVENT
 # =========================================================
 
+
 class EventAdmin(ModelView, model=Event):
     name = "Event"
     name_plural = "Events"
@@ -70,6 +75,7 @@ class EventAdmin(ModelView, model=Event):
 # =========================================================
 # VISITOR
 # =========================================================
+
 
 class VisitorAdmin(ModelView, model=Visitor):
     name = "Visitor"
@@ -121,6 +127,7 @@ class VisitorAdmin(ModelView, model=Visitor):
 # OCR JOB
 # =========================================================
 
+
 class OCRJobAdmin(ModelView, model=OCRJob):
     name = "OCR Job"
     name_plural = "OCR Jobs"
@@ -164,6 +171,7 @@ class OCRJobAdmin(ModelView, model=OCRJob):
 # OPENAI USAGE LOG
 # =========================================================
 
+
 class OpenAIUsageLogAdmin(ModelView, model=OpenAIUsageLog):
     name = "OpenAI Usage"
     name_plural = "OpenAI Usage Logs"
@@ -199,6 +207,7 @@ class OpenAIUsageLogAdmin(ModelView, model=OpenAIUsageLog):
 # =========================================================
 # WORKFLOW RUN
 # =========================================================
+
 
 class WorkflowRunAdmin(ModelView, model=WorkflowRun):
     name = "Workflow Run"
@@ -244,6 +253,7 @@ class WorkflowRunAdmin(ModelView, model=WorkflowRun):
 # TEMPLATE
 # =========================================================
 
+
 class TemplateAdmin(ModelView, model=Template):
     name = "Template"
     name_plural = "Templates"
@@ -282,6 +292,7 @@ class TemplateAdmin(ModelView, model=Template):
 # =========================================================
 # EXTRACTION
 # =========================================================
+
 
 class ExtractionAdmin(ModelView, model=Extraction):
     name = "Extraction"
@@ -379,7 +390,11 @@ class ImageOCRJobAdmin(ModelView, model=ImageOCRJob):
         ImageOCRJob.completed_at,
     ]
     column_searchable_list = [ImageOCRJob.job_id]
-    column_sortable_list = [ImageOCRJob.created_at, ImageOCRJob.status, ImageOCRJob.image_type]
+    column_sortable_list = [
+        ImageOCRJob.created_at,
+        ImageOCRJob.status,
+        ImageOCRJob.image_type,
+    ]
     column_default_sort = [(ImageOCRJob.created_at, True)]
     page_size = 50
 
@@ -396,6 +411,7 @@ class ImageOCRJobAdmin(ModelView, model=ImageOCRJob):
 # =========================================================
 # SETUP
 # =========================================================
+
 
 def setup_admin(app) -> Admin:
     admin = Admin(

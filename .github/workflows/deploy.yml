@@ -1,0 +1,225 @@
+# Deploys the AI Calling Service to QA or prod.
+#
+# When it runs:
+#   - A pull request is MERGED into development-qa  -> deploys to QA.
+#   - A pull request is MERGED into prod-release    -> deploys to prod.
+#   - By hand, from the Actions tab ("Run workflow"), on one of those branches.
+#   A pull request that is closed without merging does nothing.
+#
+# What it does:
+#   1. Runs every pre-commit hook. If any fails, nothing is deployed.
+#   2. Connects to the server over SSH and, in the project folder:
+#      stops this project's containers, checks out the branch, pulls the latest
+#      code, then builds and starts the containers with deployment/manage.sh.
+#
+# Secrets: each server has its own GitHub Environment ("qa" and "production",
+# under Settings > Environments) holding the same secret names with different
+# values:
+#   SSH_HOST         server IP or host name
+#   SSH_PORT         SSH port (22 if left empty)
+#   SSH_USER         user to log in as (must be able to run docker)
+#   SSH_PRIVATE_KEY  private key for that user (the whole file, including the
+#                    BEGIN and END lines)
+#   SSH_KNOWN_HOSTS  the server's host key, so the runner can tell it is really
+#                    your server. Get it from a machine you trust with:
+#                      ssh-keyscan -p <port> <host>
+#   DEPLOY_PATH      full path of the project folder on the server
+#
+# Migrations are NOT run. If a release needs them, run on the server first:
+#   ./deployment/manage.sh <qa|prod> migrate
+
+name: Deploy
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - development-qa
+      - prod-release
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy per environment at a time. A second merge waits for the first
+# deploy to finish instead of cancelling it halfway.
+concurrency:
+  group: deploy-${{ github.event.pull_request.base.ref || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  target:
+    name: Pick environment
+    # Closed without merging means nothing to deploy.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.pick.outputs.environment }}
+      stack: ${{ steps.pick.outputs.stack }}
+      branch: ${{ steps.pick.outputs.branch }}
+      sha: ${{ steps.pick.outputs.sha }}
+    steps:
+      - name: Map the branch to an environment
+        id: pick
+        env:
+          # For a merged pull request: the branch it was merged into, and the
+          # merge commit. For a manual run: the branch it was started on.
+          BRANCH: ${{ github.event.pull_request.base.ref || github.ref_name }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+        run: |
+          case "$BRANCH" in
+            development-qa) environment=qa;         stack=qa ;;
+            prod-release)   environment=production; stack=prod ;;
+            *)
+              echo "::error::$BRANCH is not a deploy branch (use development-qa or prod-release)"
+              exit 1
+              ;;
+          esac
+          {
+            echo "environment=$environment"
+            echo "stack=$stack"
+            echo "branch=$BRANCH"
+            echo "sha=$SHA"
+          } >> "$GITHUB_OUTPUT"
+          echo "Deploying $BRANCH ($SHA) to $environment"
+
+  pre-commit:
+    name: Pre-commit checks
+    needs: target
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        # Python version comes from .python-version, packages from uv.lock.
+        run: uv sync --frozen
+
+      - name: Run all pre-commit hooks
+        env:
+          # This hook only stops a real .env from being committed on a
+          # developer's machine. Its script lives in .claude/, which is not in
+          # git, so it cannot run here, and CI has no .env to protect.
+          SKIP: forbid-dotenv-commit
+        run: uv run --frozen pre-commit run --all-files --show-diff-on-failure
+
+  deploy:
+    name: Deploy (${{ needs.target.outputs.environment }})
+    needs: [target, pre-commit]
+    runs-on: ubuntu-latest
+    # Picks the secrets of the matching GitHub Environment. Add required
+    # reviewers to "production" if prod deploys should wait for approval.
+    environment: ${{ needs.target.outputs.environment }}
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      STACK: ${{ needs.target.outputs.stack }}
+      BRANCH: ${{ needs.target.outputs.branch }}
+      SHA: ${{ needs.target.outputs.sha }}
+    steps:
+      - name: Check the secrets are set
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          missing=0
+          for name in SSH_HOST SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS DEPLOY_PATH; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name is not set in the GitHub Environment"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # StrictHostKeyChecking yes: refuse to connect if the server's key
+          # does not match SSH_KNOWN_HOSTS, so a fake server cannot get in.
+          cat > ~/.ssh/config <<CFG
+          Host deploy-target
+            HostName $SSH_HOST
+            User $SSH_USER
+            Port ${SSH_PORT:-22}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ServerAliveInterval 30
+          CFG
+          chmod 600 ~/.ssh/config
+
+      - name: Deploy on the server
+        run: |
+          # The values are passed as quoted arguments, so a path with spaces
+          # still arrives as one value on the server.
+          ssh deploy-target "bash -s -- $(printf '%q ' "$DEPLOY_PATH" "$BRANCH" "$STACK" "$SHA")" <<'REMOTE'
+          set -euo pipefail
+          DEPLOY_PATH="$1"
+          BRANCH="$2"
+          STACK="$3"
+          SHA="$4"
+
+          echo "==> On $(hostname) as $(whoami)"
+          cd "$DEPLOY_PATH" || { echo "error: $DEPLOY_PATH does not exist" >&2; exit 1; }
+
+          # manage.sh only stops this project's containers (its compose
+          # project is ai-calling-qa or ai-calling-prod), not other stacks.
+          echo "==> Stopping the $STACK containers"
+          bash ./deployment/manage.sh "$STACK" down
+
+          echo "==> Updating the code to the latest $BRANCH"
+          git fetch --prune origin "$BRANCH"
+          git checkout "$BRANCH"
+          # --ff-only stops if the server's copy has local commits, instead of
+          # silently mixing them into the release.
+          git pull --ff-only origin "$BRANCH"
+          git log -1 --oneline
+
+          # The merged commit must be in what was pulled. A newer commit on top
+          # (from a later merge) is fine.
+          if ! git merge-base --is-ancestor "$SHA" HEAD; then
+            echo "error: commit $SHA is not on $BRANCH on the server" >&2
+            exit 1
+          fi
+
+          echo "==> Building and starting the $STACK containers"
+          bash ./deployment/manage.sh "$STACK" build
+          bash ./deployment/manage.sh "$STACK" up
+          bash ./deployment/manage.sh "$STACK" status
+          REMOTE
+
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Deploy to ${{ needs.target.outputs.environment }}: ${{ job.status }}"
+            echo ""
+            echo "- Branch: \`$BRANCH\`"
+            echo "- Commit: \`$SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
+
+
+
+
+
+

@@ -17,10 +17,10 @@ from typing import Any
 
 from app.models import Extraction, Template
 
-
 # =========================================================
 # PUBLIC ENTRY POINT
 # =========================================================
+
 
 def export_extraction(
     *,
@@ -53,14 +53,13 @@ def export_extraction(
         content = _render_vcard(extraction, template)
         return content.encode("utf-8"), f"{base_name}.vcf", "text/vcard"
 
-    raise ValueError(
-        f"Unsupported format: {format}. Supported: json, csv, vcard."
-    )
+    raise ValueError(f"Unsupported format: {format}. Supported: json, csv, vcard.")
 
 
 # =========================================================
 # JSON
 # =========================================================
+
 
 def _render_json(extraction: Extraction, template: Template) -> str:
     """Pretty-printed JSON of the extraction result.
@@ -88,6 +87,7 @@ def _render_json(extraction: Extraction, template: Template) -> str:
 # =========================================================
 # CSV
 # =========================================================
+
 
 def _render_csv(extraction: Extraction, template: Template) -> str:
     """One header row + one data row.
@@ -130,6 +130,7 @@ def _cell_value(value: Any) -> str:
 # =========================================================
 # VCARD
 # =========================================================
+
 
 def _render_vcard(extraction: Extraction, template: Template) -> str:
     """Render a single vCard 3.0 entry for a business card extraction.
@@ -198,15 +199,16 @@ def _vcard_escape(s: str) -> str:
     """Escape commas, semicolons, backslashes, newlines for vCard."""
     return (
         s.replace("\\", "\\\\")
-         .replace(",", "\\,")
-         .replace(";", "\\;")
-         .replace("\n", "\\n")
+        .replace(",", "\\,")
+        .replace(";", "\\;")
+        .replace("\n", "\\n")
     )
 
 
 # =========================================================
 # HELPERS
 # =========================================================
+
 
 def _ordered_result(extraction: Extraction, template: Template) -> dict:
     """Return result ordered by template field order, so JSON export
@@ -217,15 +219,14 @@ def _ordered_result(extraction: Extraction, template: Template) -> dict:
         key = f.get("key")
         if key:
             ordered[key] = result.get(key) or {
-                "value": None, "confidence": 0.0,
+                "value": None,
+                "confidence": 0.0,
             }
     return ordered
 
 
 def _safe_filename(name: str) -> str:
-    safe = "".join(
-        c for c in name if c.isalnum() or c in "-_. "
-    ).strip()
+    safe = "".join(c for c in name if c.isalnum() or c in "-_. ").strip()
     return (safe or "extraction")[:100]
 
 

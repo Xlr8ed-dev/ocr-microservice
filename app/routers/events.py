@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -7,7 +7,6 @@ from app.schemas.common import PaginatedResponse
 from app.schemas.event import EventCreate, EventOut, EventUpdate
 from app.services import event_service
 from app.utils.pagination import DEFAULT_PAGE_SIZE, build_meta, parse_page
-
 
 router = APIRouter(prefix="/events", tags=["Events"])
 
@@ -70,4 +69,3 @@ async def delete_event(
     db: AsyncSession = Depends(get_db),
 ) -> None:
     await event_service.delete_event(db, user, event_id)
-    return None

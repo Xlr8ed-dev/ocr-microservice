@@ -43,7 +43,9 @@ class Template(Base):
 
     # --- meta -----------------------------------------------------
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False,
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -52,9 +54,7 @@ class Template(Base):
         nullable=False,
     )
 
-    __table_args__ = (
-        Index("ix_templates_category_active", "category", "is_active"),
-    )
+    __table_args__ = (Index("ix_templates_category_active", "category", "is_active"),)
 
     def __repr__(self) -> str:
         return f"<Template {self.id} {self.name}>"

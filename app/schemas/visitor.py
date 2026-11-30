@@ -2,10 +2,10 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-
 # =========================================================
 # CARD INPUT / OUTPUT SHAPES
 # =========================================================
+
 
 class VisitingCardPrimary(BaseModel):
     front: str | None = None
@@ -25,6 +25,7 @@ class VisitingCardInput(BaseModel):
 
 class VisitingCardOut(BaseModel):
     """Matches monolith `get_visiting_card` output."""
+
     primary: VisitingCardPrimary = Field(default_factory=VisitingCardPrimary)
     secondary: list[VisitingCardSecondary] = Field(default_factory=list)
 
@@ -33,8 +34,9 @@ class VisitingCardOut(BaseModel):
 # FLOW OPTIONS (client picks flow in request body)
 # =========================================================
 
+
 class FlowOptions(BaseModel):
-    name: str = "ocr_only"        # ocr_only | visitor_quick_scan | visitor_full
+    name: str = "ocr_only"  # ocr_only | visitor_quick_scan | visitor_full
     send_whatsapp: bool = False
     send_email: bool = False
     email_template_id: int | None = None
@@ -44,6 +46,7 @@ class FlowOptions(BaseModel):
 # =========================================================
 # CREATE / UPDATE
 # =========================================================
+
 
 class VisitorCreate(BaseModel):
     txn_Id: str = Field(..., min_length=1, max_length=100)
@@ -61,7 +64,7 @@ class VisitorCreate(BaseModel):
     interest: int | None = Field(default=None, ge=0, le=5)
     date: str | None = None
     meet_time: str | None = None
-    created_at: str | None = None      # mobile-supplied ISO string
+    created_at: str | None = None  # mobile-supplied ISO string
 
     # extras
     visitor_address: str | None = None
@@ -118,6 +121,7 @@ class VisitorUpdate(BaseModel):
 # =========================================================
 # RESPONSE SHAPES
 # =========================================================
+
 
 class AddressOut(BaseModel):
     id: int
@@ -235,7 +239,7 @@ class VisitorAccepted(BaseModel):
 
     status: str = "success"
     txn_Id: str
-    ocr_status: str                           # pending | ready | failed
+    ocr_status: str  # pending | ready | failed
     workflow_run_id: str | None = None
     message: str | None = None
 

@@ -21,7 +21,8 @@ class Visitor(Base):
 
     # --- identity -------------------------------------------------
     txn_Id: Mapped[str] = mapped_column(
-        String(100), primary_key=True,
+        String(100),
+        primary_key=True,
     )
 
     # --- ownership ------------------------------------------------
@@ -54,21 +55,30 @@ class Visitor(Base):
     # --- meta / sync ---------------------------------------------
     created_at: Mapped[str | None] = mapped_column(Text, nullable=True)
     sync_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False,
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
     )
     sync_updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     deleted_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True, index=True,
+        DateTime(timezone=True),
+        nullable=True,
+        index=True,
     )
 
     # --- card files (URLs) ---------------------------------------
     visiting_card_primary: Mapped[list | None] = mapped_column(
-        JSONB, nullable=True, default=list,
+        JSONB,
+        nullable=True,
+        default=list,
     )
     visiting_card_secondary: Mapped[list | None] = mapped_column(
-        JSONB, nullable=True, default=list,
+        JSONB,
+        nullable=True,
+        default=list,
     )
 
     # --- user-entered extras -------------------------------------
@@ -80,7 +90,10 @@ class Visitor(Base):
     visiting_card_primary_ocr: Mapped[str | None] = mapped_column(Text, nullable=True)
     visiting_card_secondary_ocr: Mapped[str | None] = mapped_column(Text, nullable=True)
     ocr_status: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, index=True,
+        Boolean,
+        nullable=False,
+        default=False,
+        index=True,
     )
 
     # --- AI outputs (summaries, STT) -----------------------------
@@ -96,17 +109,23 @@ class Visitor(Base):
 
     # --- duplicate flags -----------------------------------------
     is_duplicate: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, index=True,
+        Boolean,
+        nullable=False,
+        default=False,
+        index=True,
     )
     duplicate_of: Mapped[str | None] = mapped_column(String(100), nullable=True)
     related_event_ids: Mapped[list | None] = mapped_column(
-        JSONB, nullable=True, default=list,
+        JSONB,
+        nullable=True,
+        default=list,
     )
 
     # --- suppression ---------------------------------------------
     is_stopped: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_stopped_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
 
     __table_args__ = (

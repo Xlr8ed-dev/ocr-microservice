@@ -10,9 +10,8 @@ Each task:
   7. On error: marks FAILED, records error
 """
 
-import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 from sqlalchemy import select
@@ -57,6 +56,7 @@ COST_PER_IMAGE_ANALYSIS_INR = 1.0
 # DOCUMENT ANALYSIS TASK
 # =========================================================
 
+
 @celery_app.task(
     bind=True,
     name="analysis.run_document",
@@ -85,7 +85,7 @@ async def _do_run_document_analysis(analysis_id: str) -> dict:
                 return {"status": "not_found", "analysis_id": analysis_id}
 
             analysis.status = AnalysisStatus.PROCESSING
-            analysis.started_at = datetime.now(timezone.utc)
+            analysis.started_at = datetime.now(UTC)
             await db.commit()
 
             job_id = analysis.job_id
@@ -161,7 +161,7 @@ async def _do_run_document_analysis(analysis_id: str) -> dict:
             analysis.confidence = confidence
             analysis.tags = tags
             analysis.status = AnalysisStatus.COMPLETED
-            analysis.completed_at = datetime.now(timezone.utc)
+            analysis.completed_at = datetime.now(UTC)
             analysis.ai_calls = 1
             analysis.ai_tokens_in = int(usage.get("prompt_tokens", 0) or 0)
             analysis.ai_tokens_out = int(usage.get("completion_tokens", 0) or 0)
@@ -171,7 +171,9 @@ async def _do_run_document_analysis(analysis_id: str) -> dict:
 
         logger.info(
             "document analysis complete id=%s job=%s category=%s",
-            analysis_id, job_id, category,
+            analysis_id,
+            job_id,
+            category,
         )
         return {"status": "completed", "analysis_id": analysis_id}
 
@@ -182,6 +184,7 @@ async def _do_run_document_analysis(analysis_id: str) -> dict:
 # =========================================================
 # IMAGE ANALYSIS TASK
 # =========================================================
+
 
 @celery_app.task(
     bind=True,
@@ -202,16 +205,14 @@ async def _do_run_image_analysis(analysis_id: str) -> dict:
         # --- 1. Load analysis row ---
         async with AsyncSessionLocal() as db:
             analysis = await db.scalar(
-                select(ImageAnalysis).where(
-                    ImageAnalysis.analysis_id == analysis_id
-                )
+                select(ImageAnalysis).where(ImageAnalysis.analysis_id == analysis_id)
             )
             if not analysis:
                 logger.error("Image analysis not found: %s", analysis_id)
                 return {"status": "not_found", "analysis_id": analysis_id}
 
             analysis.status = ImageAnalysisStatus.PROCESSING
-            analysis.started_at = datetime.now(timezone.utc)
+            analysis.started_at = datetime.now(UTC)
             await db.commit()
 
             job_id = analysis.job_id
@@ -267,9 +268,7 @@ async def _do_run_image_analysis(analysis_id: str) -> dict:
         # --- 5. Persist ---
         async with AsyncSessionLocal() as db:
             analysis = await db.scalar(
-                select(ImageAnalysis).where(
-                    ImageAnalysis.analysis_id == analysis_id
-                )
+                select(ImageAnalysis).where(ImageAnalysis.analysis_id == analysis_id)
             )
             if not analysis:
                 logger.warning("Analysis disappeared: %s", analysis_id)
@@ -278,7 +277,7 @@ async def _do_run_image_analysis(analysis_id: str) -> dict:
             analysis.summary = summary
             analysis.tags = tags
             analysis.status = ImageAnalysisStatus.COMPLETED
-            analysis.completed_at = datetime.now(timezone.utc)
+            analysis.completed_at = datetime.now(UTC)
             analysis.ai_calls = 1
             analysis.ai_tokens_in = int(usage.get("prompt_tokens", 0) or 0)
             analysis.ai_tokens_out = int(usage.get("completion_tokens", 0) or 0)
@@ -288,7 +287,9 @@ async def _do_run_image_analysis(analysis_id: str) -> dict:
 
         logger.info(
             "image analysis complete id=%s job=%s type=%s",
-            analysis_id, job_id, image_type,
+            analysis_id,
+            job_id,
+            image_type,
         )
         return {"status": "completed", "analysis_id": analysis_id}
 
@@ -299,6 +300,7 @@ async def _do_run_image_analysis(analysis_id: str) -> dict:
 # =========================================================
 # SHARED HELPERS
 # =========================================================
+
 
 async def _post_ai(payload: dict) -> dict:
     """Post to /api/v1/chat/completions and return the parsed JSON."""
@@ -313,8 +315,7 @@ async def _post_ai(payload: dict) -> dict:
         raise AIServiceError("Analysis request timed out") from exc
     except httpx.HTTPStatusError as exc:
         raise AIServiceError(
-            f"AI returned {exc.response.status_code}: "
-            f"{exc.response.text[:300]}"
+            f"AI returned {exc.response.status_code}: " f"{exc.response.text[:300]}"
         ) from exc
     except httpx.RequestError as exc:
         raise AIServiceError("Unable to connect to AI service") from exc
@@ -332,7 +333,7 @@ async def _post_ai(payload: dict) -> dict:
 def _coerce_float(value, *, default: float = 0.0) -> float:
     try:
         f = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
     if f < 0.0:
         return 0.0
@@ -367,7 +368,7 @@ async def _fail_document(analysis_id: str, error: str) -> None:
             if analysis:
                 analysis.status = AnalysisStatus.FAILED
                 analysis.error = error[:2000]
-                analysis.completed_at = datetime.now(timezone.utc)
+                analysis.completed_at = datetime.now(UTC)
                 await db.commit()
     except Exception:
         logger.exception("failed to mark doc analysis failed: %s", analysis_id)
@@ -377,14 +378,12 @@ async def _fail_image(analysis_id: str, error: str) -> None:
     try:
         async with AsyncSessionLocal() as db:
             analysis = await db.scalar(
-                select(ImageAnalysis).where(
-                    ImageAnalysis.analysis_id == analysis_id
-                )
+                select(ImageAnalysis).where(ImageAnalysis.analysis_id == analysis_id)
             )
             if analysis:
                 analysis.status = ImageAnalysisStatus.FAILED
                 analysis.error = error[:2000]
-                analysis.completed_at = datetime.now(timezone.utc)
+                analysis.completed_at = datetime.now(UTC)
                 await db.commit()
     except Exception:
         logger.exception("failed to mark image analysis failed: %s", analysis_id)

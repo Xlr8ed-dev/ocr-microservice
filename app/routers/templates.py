@@ -9,12 +9,14 @@ scoped by admin_id) — every user sees the same catalog.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import CurrentUser, current_user
 from app.models import Template
+from app.schemas.common import PaginatedResponse
 from app.schemas.template import (
     TemplateCategoryListOut,
     TemplateCategoryOut,
@@ -22,9 +24,7 @@ from app.schemas.template import (
     TemplateListItem,
     TemplateOut,
 )
-from app.schemas.common import PaginatedResponse
 from app.utils.pagination import DEFAULT_PAGE_SIZE, build_meta, parse_page
-
 
 router = APIRouter(prefix="/templates", tags=["Templates"])
 
@@ -32,6 +32,7 @@ router = APIRouter(prefix="/templates", tags=["Templates"])
 # =========================================================
 # LIST
 # =========================================================
+
 
 @router.get("", response_model=PaginatedResponse[TemplateListItem])
 async def list_templates(
@@ -59,9 +60,7 @@ async def list_templates(
     total = (await db.scalar(count_stmt)) or 0
 
     stmt = (
-        base.order_by(Template.category, Template.name)
-        .limit(p.limit)
-        .offset(p.offset)
+        base.order_by(Template.category, Template.name).limit(p.limit).offset(p.offset)
     )
     rows = list((await db.scalars(stmt)).all())
 
@@ -86,6 +85,7 @@ async def list_templates(
 # =========================================================
 # CATEGORIES (for the tabs above the list)
 # =========================================================
+
 
 @router.get("/categories", response_model=TemplateCategoryListOut)
 async def list_categories(
@@ -116,6 +116,7 @@ async def list_categories(
 # DETAIL
 # =========================================================
 
+
 @router.get("/{template_id}", response_model=TemplateOut)
 async def get_template(
     template_id: str,
@@ -136,7 +137,7 @@ async def get_template(
     # best-effort parsing) rather than 500ing the whole catalog.
     try:
         fields = [TemplateField.model_validate(f) for f in (template.fields or [])]
-    except Exception:
+    except ValidationError, TypeError:
         fields = []
 
     return TemplateOut(

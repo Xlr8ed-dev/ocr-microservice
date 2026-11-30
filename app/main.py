@@ -4,19 +4,34 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
+import app.tasks.analysis_tasks
+import app.tasks.celery_app
+import app.tasks.document_tasks
+import app.tasks.extraction_tasks
+import app.tasks.image_tasks
+import app.tasks.ocr_tasks
+import app.tasks.workflow_tasks
 from app.admin import setup_admin
 from app.clients.http import clients
 from app.config import settings
-from app.routers import events, internal, visitors, workflows, flows, documents, images, analysis, templates, \
-    extractions, stats, batch, uploads, files, auth, ocr
-
-import app.tasks.celery_app  # noqa: F401
-import app.tasks.ocr_tasks  # noqa: F401
-import app.tasks.workflow_tasks  # noqa: F401
-import app.tasks.document_tasks  # noqa: F401
-import app.tasks.image_tasks  # noqa: F401
-import app.tasks.analysis_tasks  # noqa: F401
-import app.tasks.extraction_tasks  # noqa: F401
+from app.routers import (
+    analysis,
+    auth,
+    batch,
+    documents,
+    events,
+    extractions,
+    files,
+    flows,
+    images,
+    internal,
+    ocr,
+    stats,
+    templates,
+    uploads,
+    visitors,
+    workflows,
+)
 
 
 @asynccontextmanager
@@ -27,11 +42,29 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title=settings.APP_NAME,
-    version=settings.APP_VERSION,
-    debug=settings.DEBUG,
+    title=settings.PROJECT_NAME,
+    version=settings.PROJECT_VERSION,
+    docs_url="/docs" if settings.DOCS_ENABLED else None,
+    redoc_url="/redoc" if settings.DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if settings.DOCS_ENABLED else None,
     lifespan=lifespan,
+    # root_path is not set here. If the API is served under a path behind a
+    # proxy, pass that path to the server: uvicorn --root-path /your-path
 )
+
+if settings.cors_allowed_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_allowed_origins,
+        # Browsers refuse "*" together with credentials, so cookies are only
+        # allowed when specific sites are listed.
+        allow_credentials=settings.cors_allowed_origins != ["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+        # Lets the frontend read the file name of an exported download.
+        expose_headers=["Content-Disposition", "Content-Length"],
+        max_age=600,
+    )
 
 app.add_middleware(
     SessionMiddleware,
@@ -39,34 +72,6 @@ app.add_middleware(
     session_cookie="ocr_admin_session",
     max_age=3600,
 )
-
-# --- CORS --------------------------------------------------------------
-# The FE runs on a different origin (localhost:3000 in dev, the QA/prod web
-# app otherwise), so every browser call needs an Access-Control-Allow-Origin
-# header. The allow-list comes from CORS_ALLOWED_ORIGINS in .env; leaving it
-# empty disables this middleware instead of accidentally opening the API.
-#
-# allow_headers="*" echoes whatever the preflight asks for, which covers the
-# three credentials the FE must send (Authorization, X-User-Id,
-# X-Device-Fingerprint) without having to keep a second list in sync.
-#
-# expose_headers matters for the export endpoints: without it the browser
-# cannot read Content-Disposition and cannot name the downloaded file.
-_cors_origins = settings.cors_allowed_origins
-if _cors_origins:
-    _allow_any_origin = "*" in _cors_origins
-    app.add_middleware(
-        CORSMiddleware,
-        # Per the CORS spec a wildcard origin cannot be combined with
-        # credentials, so "*" switches credentials off rather than producing
-        # a header combination browsers reject.
-        allow_origins=["*"] if _allow_any_origin else _cors_origins,
-        allow_credentials=not _allow_any_origin,
-        allow_methods=["*"],
-        allow_headers=["*"],
-        expose_headers=["Content-Disposition", "Content-Length"],
-        max_age=600,
-    )
 
 
 # --- Authorize dialog: bearer + user_id + device fingerprint ----------
@@ -77,6 +82,7 @@ if _cors_origins:
 # per-endpoint input fields instead of letting users fill them once in the
 # "Available authorizations" dialog. Three security schemes bound together
 # (AND) means every protected request is sent with all three values.
+
 
 def _install_openapi_authorizations() -> None:
     if settings.AUTH_MODE != "auth_service":

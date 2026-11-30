@@ -4,8 +4,8 @@ import tempfile
 import pytest
 
 from app.models import BusinessCardOCRRequest
-from app.services.ai_service import build_ai_request_payload
 from app.services import ocr_service
+from app.services.ai_service import build_ai_request_payload
 
 
 @pytest.mark.asyncio

@@ -17,8 +17,9 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import pymupdf as fitz
+import anyio
 import httpx
+import pymupdf as fitz
 import pytesseract
 from docx import Document as DocxDocument
 from PIL import Image
@@ -40,6 +41,7 @@ if settings.TESSERACT_CMD:
 # ERRORS
 # =========================================================
 
+
 class DocumentExtractionError(Exception):
     """Raised when extraction fails for any reason."""
 
@@ -48,9 +50,11 @@ class DocumentExtractionError(Exception):
 # DATA SHAPES
 # =========================================================
 
+
 @dataclass
 class Line:
     """One visual line of text, with position / font hints if available."""
+
     text: str
     page: int
     size: float | None = None
@@ -85,6 +89,7 @@ DOWNLOAD_TIMEOUT = 120.0
 # =========================================================
 # PUBLIC ENTRY POINT
 # =========================================================
+
 
 async def extract_document(url: str) -> ExtractedText:
     """Download the file from `url` and extract text + structure.
@@ -131,23 +136,26 @@ async def extract_document(url: str) -> ExtractedText:
 # DOWNLOAD
 # =========================================================
 
+
 async def _download_to_temp(url: str) -> tuple[str, int]:
     """Stream the file to a temp file. Returns (path, size_bytes)."""
     # Sign the URL if it's our private bucket
     url = normalize_download_url(url)
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".bin")
-    tmp_path = tmp.name
-    tmp.close()
+    # Only create the empty file here. It is filled during the download below.
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as tmp:
+        tmp_path = tmp.name
 
     total = 0
     try:
-        async with httpx.AsyncClient(timeout=DOWNLOAD_TIMEOUT) as client:
-            async with client.stream("GET", url) as response:
-                response.raise_for_status()
-                with open(tmp_path, "wb") as f:
-                    async for chunk in response.aiter_bytes(chunk_size=64 * 1024):
-                        f.write(chunk)
-                        total += len(chunk)
+        async with (
+            httpx.AsyncClient(timeout=DOWNLOAD_TIMEOUT) as client,
+            client.stream("GET", url) as response,
+        ):
+            response.raise_for_status()
+            async with await anyio.open_file(tmp_path, "wb") as f:
+                async for chunk in response.aiter_bytes(chunk_size=64 * 1024):
+                    await f.write(chunk)
+                    total += len(chunk)
     except httpx.HTTPError as exc:
         try:
             os.unlink(tmp_path)
@@ -184,6 +192,7 @@ def _detect_extension(url: str, local_path: str) -> str:
 # PDF
 # =========================================================
 
+
 def _extract_pdf(path: str) -> ExtractedText:
     """Extract a PDF. Auto-detects text vs scanned."""
     try:
@@ -219,7 +228,7 @@ def _extract_pdf(path: str) -> ExtractedText:
         doc.close()
 
 
-def _pdf_extract_lines(doc: "fitz.Document") -> tuple[list[Line], list[str]]:
+def _pdf_extract_lines(doc: fitz.Document) -> tuple[list[Line], list[str]]:
     """Extract per-line text + font hints from a text-based PDF."""
     all_lines: list[Line] = []
     page_texts: list[str] = []
@@ -227,7 +236,7 @@ def _pdf_extract_lines(doc: "fitz.Document") -> tuple[list[Line], list[str]]:
     for page_num, page in enumerate(doc, start=1):
         try:
             blocks = page.get_text("dict")["blocks"]
-        except Exception:
+        except Exception:  # noqa: BLE001 - skip an unreadable page, keep the rest
             page_texts.append("")
             continue
 
@@ -261,16 +270,19 @@ def _pdf_extract_lines(doc: "fitz.Document") -> tuple[list[Line], list[str]]:
                 bbox_raw = line.get("bbox")
                 bbox = (
                     (bbox_raw[0], bbox_raw[1], bbox_raw[2], bbox_raw[3])
-                    if bbox_raw else None
+                    if bbox_raw
+                    else None
                 )
 
-                all_lines.append(Line(
-                    text=line_text,
-                    page=page_num,
-                    size=avg_size,
-                    bold=is_bold,
-                    bbox=bbox,
-                ))
+                all_lines.append(
+                    Line(
+                        text=line_text,
+                        page=page_num,
+                        size=avg_size,
+                        bold=is_bold,
+                        bbox=bbox,
+                    )
+                )
                 page_line_buffer.append(line_text)
 
         page_texts.append("\n".join(page_line_buffer))
@@ -278,7 +290,7 @@ def _pdf_extract_lines(doc: "fitz.Document") -> tuple[list[Line], list[str]]:
     return all_lines, page_texts
 
 
-def _pdf_extract_via_ocr(doc: "fitz.Document") -> ExtractedText:
+def _pdf_extract_via_ocr(doc: fitz.Document) -> ExtractedText:
     """Render each page to an image and OCR with Tesseract."""
     all_lines: list[Line] = []
     page_texts: list[str] = []
@@ -287,7 +299,7 @@ def _pdf_extract_via_ocr(doc: "fitz.Document") -> ExtractedText:
         try:
             pix = page.get_pixmap(dpi=SCAN_RENDER_DPI)
             img = Image.open(io.BytesIO(pix.tobytes("png")))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - skip this page, keep the rest
             logger.warning("Cannot render page %d: %s", page_num, exc)
             page_texts.append("")
             continue
@@ -308,13 +320,15 @@ def _pdf_extract_via_ocr(doc: "fitz.Document") -> ExtractedText:
             if not word:
                 continue
             key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
-            line_groups.setdefault(key, []).append({
-                "text": word,
-                "left": data["left"][i],
-                "top": data["top"][i],
-                "width": data["width"][i],
-                "height": data["height"][i],
-            })
+            line_groups.setdefault(key, []).append(
+                {
+                    "text": word,
+                    "left": data["left"][i],
+                    "top": data["top"][i],
+                    "width": data["width"][i],
+                    "height": data["height"][i],
+                }
+            )
 
         page_lines: list[str] = []
         for key in sorted(line_groups.keys()):
@@ -329,13 +343,15 @@ def _pdf_extract_via_ocr(doc: "fitz.Document") -> ExtractedText:
             bottom = max(w["top"] + w["height"] for w in words)
             height = bottom - top
 
-            all_lines.append(Line(
-                text=text,
-                page=page_num,
-                size=float(height),
-                bold=False,
-                bbox=(float(left), float(top), float(right), float(bottom)),
-            ))
+            all_lines.append(
+                Line(
+                    text=text,
+                    page=page_num,
+                    size=float(height),
+                    bold=False,
+                    bbox=(float(left), float(top), float(right), float(bottom)),
+                )
+            )
             page_lines.append(text)
 
         page_texts.append("\n".join(page_lines))
@@ -351,6 +367,7 @@ def _pdf_extract_via_ocr(doc: "fitz.Document") -> ExtractedText:
 # =========================================================
 # DOCX
 # =========================================================
+
 
 def _extract_docx(path: str) -> ExtractedText:
     """Extract text + style hints from a .docx file."""
@@ -371,20 +388,22 @@ def _extract_docx(path: str) -> ExtractedText:
         style_name = None
         try:
             style_name = para.style.name if para.style else None
-        except Exception:
+        except Exception:  # noqa: BLE001 - the style is only an optional hint
             style_name = None
 
         is_heading = bool(style_name and style_name.lower().startswith("heading"))
         bold = is_heading or _paragraph_is_bold(para)
 
-        lines.append(Line(
-            text=text,
-            page=page_num,
-            size=None,
-            bold=bold,
-            bbox=None,
-            style=style_name,
-        ))
+        lines.append(
+            Line(
+                text=text,
+                page=page_num,
+                size=None,
+                bold=bold,
+                bbox=None,
+                style=style_name,
+            )
+        )
 
     for table in doc.tables:
         for row in table.rows:
@@ -408,7 +427,7 @@ def _paragraph_is_bold(para) -> bool:
         for run in para.runs:
             if run.bold:
                 return True
-    except Exception:
+    except Exception:  # noqa: BLE001, S110 - bold is only an optional hint
         pass
     return False
 
@@ -416,6 +435,7 @@ def _paragraph_is_bold(para) -> bool:
 # =========================================================
 # DOC (legacy) — deferred to v2
 # =========================================================
+
 
 def _extract_doc(path: str) -> ExtractedText:
     """Legacy .doc support is deferred to v2."""
@@ -428,6 +448,7 @@ def _extract_doc(path: str) -> ExtractedText:
 # =========================================================
 # TXT
 # =========================================================
+
 
 def _extract_txt(path: str) -> ExtractedText:
     """Read a plain text file. Tries UTF-8 (with BOM handling), falls back to latin-1."""
@@ -445,13 +466,10 @@ def _extract_txt(path: str) -> ExtractedText:
 # SHARED HELPERS
 # =========================================================
 
+
 def _flat_text_result(text: str, method: str) -> ExtractedText:
     """Build an ExtractedText from a plain string — no page structure."""
-    lines = [
-        Line(text=ln.strip(), page=1)
-        for ln in text.splitlines()
-        if ln.strip()
-    ]
+    lines = [Line(text=ln.strip(), page=1) for ln in text.splitlines() if ln.strip()]
     return ExtractedText(
         text=text,
         page_count=1,

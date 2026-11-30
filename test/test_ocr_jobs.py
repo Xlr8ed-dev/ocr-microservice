@@ -5,7 +5,7 @@ detail lookup by id alone. These tests cover the merge/filter logic and the two
 routes' wiring, without a real database.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -29,7 +29,7 @@ from app.routers.ocr import (
 )
 from app.schemas.ocr_jobs import OcrJobListItem
 
-NOW = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
 
 
 def _document(
@@ -75,10 +75,7 @@ def _image(
         job_id=job_id,
         admin_id=1,
         user_id=1,
-        source_url=(
-            "https://bucket/ocr-uploads/1/card.jpg"
-            "?X-Amz-Signature=abc"
-        ),
+        source_url=("https://bucket/ocr-uploads/1/card.jpg" "?X-Amz-Signature=abc"),
         image_type=ImageOCRType.VISITING_CARD,
         status=status,
         output={"structured_output": {"name": "Omkar"}},
@@ -98,6 +95,7 @@ def _image(
 # ---------------------------------------------------------
 # Filter resolution
 # ---------------------------------------------------------
+
 
 def test_no_filters_includes_both_families():
     assert resolve_filters(None, None) == (True, True, None, None)
@@ -161,6 +159,7 @@ def test_unknown_status_is_rejected():
 # Row mapping and merge
 # ---------------------------------------------------------
 
+
 def test_document_list_item_is_light_and_typed():
     item = document_list_item(_document())
 
@@ -204,6 +203,7 @@ def test_merge_orders_across_families_and_paginates_globally():
 # ---------------------------------------------------------
 # Routes
 # ---------------------------------------------------------
+
 
 class _FakeResult:
     def __init__(self, rows):

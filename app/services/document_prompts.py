@@ -64,11 +64,7 @@ Only use "page_break" if the input explicitly marks a page boundary."""
 
 
 def _system_prompt(role: str, focus: str) -> str:
-    return (
-        f"{role}\n\n"
-        f"{focus.strip()}\n\n"
-        f"{_COMMON_RULES}"
-    )
+    return f"{role}\n\n" f"{focus.strip()}\n\n" f"{_COMMON_RULES}"
 
 
 _GENERIC_SYSTEM = _system_prompt(
@@ -288,15 +284,14 @@ def normalize_document_type(value: str | None) -> str:
     key = _DOCUMENT_TYPE_ALIASES.get(key, key)
     if key not in DOCUMENT_TYPE_META:
         allowed = ", ".join(sorted(DOCUMENT_TYPE_META))
-        raise ValueError(
-            f"Unsupported document_type: {value!r}. Allowed: {allowed}."
-        )
+        raise ValueError(f"Unsupported document_type: {value!r}. Allowed: {allowed}.")
     return key
 
 
 # =========================================================
 # USER PROMPT BUILDER
 # =========================================================
+
 
 def build_user_prompt(
     *,
@@ -324,7 +319,7 @@ def build_user_prompt(
         parts.append(f"Pages: {start_page}-{end_page}.")
 
     if heading_context:
-        parts.append(f"Nearest heading above this chunk: \"{heading_context}\"")
+        parts.append(f'Nearest heading above this chunk: "{heading_context}"')
 
     if previous_last_block:
         parts.append(
@@ -368,16 +363,20 @@ RESPONSE_SCHEMA: dict = {
                     "type": {
                         "type": "string",
                         "enum": [
-                            "heading", "paragraph", "list",
-                            "table", "page_break", "image",
+                            "heading",
+                            "paragraph",
+                            "list",
+                            "table",
+                            "page_break",
+                            "image",
                         ],
                     },
-                    "level":    {"type": "integer", "minimum": 1, "maximum": 6},
-                    "text":     {"type": "string"},
-                    "ordered":  {"type": "boolean"},
-                    "items":    {"type": "array", "items": {"type": "string"}},
-                    "caption":  {"type": "string"},
-                    "columns":  {"type": "array", "items": {"type": "string"}},
+                    "level": {"type": "integer", "minimum": 1, "maximum": 6},
+                    "text": {"type": "string"},
+                    "ordered": {"type": "boolean"},
+                    "items": {"type": "array", "items": {"type": "string"}},
+                    "caption": {"type": "string"},
+                    "columns": {"type": "array", "items": {"type": "string"}},
                     "rows": {
                         "type": "array",
                         "items": {
@@ -385,7 +384,7 @@ RESPONSE_SCHEMA: dict = {
                             "items": {"type": "string"},
                         },
                     },
-                    "page":        {"type": "integer"},
+                    "page": {"type": "integer"},
                     "description": {"type": "string"},
                 },
                 "required": ["type"],
@@ -399,6 +398,7 @@ RESPONSE_SCHEMA: dict = {
 # =========================================================
 # PAYLOAD BUILDER
 # =========================================================
+
 
 def build_ai_payload(
     *,

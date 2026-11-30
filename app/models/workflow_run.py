@@ -3,12 +3,14 @@ from enum import Enum
 
 from sqlalchemy import (
     DateTime,
-    Enum as SAEnum,
     Index,
     Integer,
     String,
     Text,
     func,
+)
+from sqlalchemy import (
+    Enum as SAEnum,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -20,7 +22,7 @@ class WorkflowStatus(str, Enum):
     PENDING = "pending"
     RUNNING = "running"
     COMPLETED = "completed"
-    PARTIAL = "partial"     # some steps succeeded, some failed
+    PARTIAL = "partial"  # some steps succeeded, some failed
     FAILED = "failed"
 
 
@@ -53,18 +55,19 @@ class WorkflowRun(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(),
+        DateTime(timezone=True),
+        server_default=func.now(),
     )
     started_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
 
-    __table_args__ = (
-        Index("ix_workflow_runs_status_created", "status", "created_at"),
-    )
+    __table_args__ = (Index("ix_workflow_runs_status_created", "status", "created_at"),)
 
     def __repr__(self) -> str:
         return f"<WorkflowRun {self.run_id} {self.flow_name} {self.status}>"

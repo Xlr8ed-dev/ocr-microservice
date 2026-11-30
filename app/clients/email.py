@@ -62,9 +62,7 @@ async def trigger_campaign(
     if not campaign_id:
         raise EmailServiceSkipped("No campaign configured for this event")
 
-    idempotency_key = (
-        f"ocr:{workflow_run_id}:{visitor.txn_Id}:{campaign_id}"
-    )
+    idempotency_key = f"ocr:{workflow_run_id}:{visitor.txn_Id}:{campaign_id}"
 
     payload: dict[str, Any] = {
         "source_ref": {
@@ -111,9 +109,7 @@ async def trigger_campaign(
         if r.status_code == 404:
             raise EmailServiceSkipped(f"Campaign not found: {campaign_id}")
 
-        raise EmailServiceError(
-            f"Email service returned {r.status_code}: {err}"
-        )
+        raise EmailServiceError(f"Email service returned {r.status_code}: {err}")
 
     try:
         body = r.json()
@@ -121,9 +117,7 @@ async def trigger_campaign(
         raise EmailServiceError("Email service returned invalid JSON") from exc
 
     if not isinstance(body, dict) or body.get("status") != "success":
-        raise EmailServiceError(
-            f"Unexpected Email service response: {str(body)[:300]}"
-        )
+        raise EmailServiceError(f"Unexpected Email service response: {str(body)[:300]}")
 
     data = body.get("data") or {}
     return {

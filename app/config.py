@@ -1,9 +1,8 @@
 import json
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = BASE_DIR / ".env"
@@ -43,8 +42,13 @@ def parse_allowed_origins(raw: str | None) -> list[str]:
         origin = str(value).strip().strip("\"'").strip().rstrip("/")
         if origin and origin not in origins:
             origins.append(origin)
-    return origins
 
+    # "*" means every site, so any other entry adds nothing. Keep only "*".
+    # Do not remove this: main.py turns cookies off only when the list is
+    # exactly ["*"], and otherwise any website could send them.
+    if "*" in origins:
+        return ["*"]
+    return origins
 
 
 class Settings(BaseSettings):
@@ -107,12 +111,22 @@ class Settings(BaseSettings):
     CELERY_RESULT_BACKEND: str
 
     # --- App ------------------------------------------------------
-    APP_NAME: str = "ocr-visitor-service"
-    APP_VERSION: str = "1.0.0"
+    # The old APP_NAME and APP_VERSION names still work, so older .env files
+    # do not need to change.
+    PROJECT_NAME: str = Field(
+        "ocr-visitor-service",
+        validation_alias=AliasChoices("PROJECT_NAME", "APP_NAME"),
+    )
+    PROJECT_VERSION: str = Field(
+        "1.0.0",
+        validation_alias=AliasChoices("PROJECT_VERSION", "APP_VERSION"),
+    )
+    # Turns on /docs, /redoc and /openapi.json.
+    DOCS_ENABLED: bool = False
     DEBUG: bool = False
-    ENVIRONMENT: str = "local"          # local | staging | production
-    AUTH_MODE: str = "jwt"              # "jwt" | "mock"
-    TESSERACT_CMD: str | None = None    # path to tesseract.exe if not on PATH
+    ENVIRONMENT: str = "local"  # local | staging | production
+    AUTH_MODE: str = "jwt"  # "jwt" | "mock"
+    TESSERACT_CMD: str | None = None  # path to tesseract.exe if not on PATH
 
     # --- Admin ----------------------------------------------------
     ADMIN_SECRET_KEY: str = "change-me-in-production"

@@ -9,7 +9,7 @@ Scope:
   - SUPER_ADMIN → all
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
@@ -19,9 +19,10 @@ from app.database import get_db
 from app.dependencies import CurrentUser, current_user
 from app.models import Extraction, ExtractionStatus, Template
 from app.schemas.stats import (
+    NeedsReviewCountOut,
     StatsOverviewOut,
     StatusCountItem,
-    TemplateUsageItem, NeedsReviewCountOut,
+    TemplateUsageItem,
 )
 
 router = APIRouter(prefix="/stats", tags=["Stats"])
@@ -31,10 +32,11 @@ router = APIRouter(prefix="/stats", tags=["Stats"])
 # OVERVIEW
 # =========================================================
 
+
 @router.get("/overview", response_model=StatsOverviewOut)
 async def get_overview(
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> StatsOverviewOut:
     # --- base scope ---
     base = select(Extraction)
@@ -45,24 +47,27 @@ async def get_overview(
     # SUPER_ADMIN → no filter
 
     # --- total ---
-    total = (await db.scalar(
-        select(func.count()).select_from(base.subquery())
-    )) or 0
+    total = (await db.scalar(select(func.count()).select_from(base.subquery()))) or 0
 
     # --- this month ---
-    month_start = datetime.now(timezone.utc).replace(
-        day=1, hour=0, minute=0, second=0, microsecond=0,
+    month_start = datetime.now(UTC).replace(
+        day=1,
+        hour=0,
+        minute=0,
+        second=0,
+        microsecond=0,
     )
-    this_month = (await db.scalar(
-        select(func.count())
-        .select_from(base.subquery())
-        .where(Extraction.created_at >= month_start)
-    )) or 0
+    this_month = (
+        await db.scalar(
+            select(func.count())
+            .select_from(base.subquery())
+            .where(Extraction.created_at >= month_start)
+        )
+    ) or 0
 
     # --- per-status counts ---
-    status_stmt = (
-        select(Extraction.status, func.count().label("count"))
-        .group_by(Extraction.status)
+    status_stmt = select(Extraction.status, func.count().label("count")).group_by(
+        Extraction.status
     )
     if user.role == "ADMIN":
         status_stmt = status_stmt.where(Extraction.admin_id == user.admin_id)
@@ -75,16 +80,15 @@ async def get_overview(
         status_counts[status_enum.value] = count
 
     by_status = [
-        StatusCountItem(status=s, count=c)
-        for s, c in sorted(status_counts.items())
+        StatusCountItem(status=s, count=c) for s, c in sorted(status_counts.items())
     ]
 
     needs_review = status_counts.get("needs_review", 0)
     failed = status_counts.get("failed", 0)
     in_progress = (
-            status_counts.get("pending", 0)
-            + status_counts.get("ocr_running", 0)
-            + status_counts.get("extracting", 0)
+        status_counts.get("pending", 0)
+        + status_counts.get("ocr_running", 0)
+        + status_counts.get("extracting", 0)
     )
 
     # --- per-template counts (top 10) ---
@@ -107,9 +111,9 @@ async def get_overview(
 
     template_meta: dict[str, Template] = {}
     if template_ids:
-        meta_rows = (await db.scalars(
-            select(Template).where(Template.id.in_(template_ids))
-        )).all()
+        meta_rows = (
+            await db.scalars(select(Template).where(Template.id.in_(template_ids)))
+        ).all()
         template_meta = {t.id: t for t in meta_rows}
 
     by_template = [
@@ -135,12 +139,16 @@ async def get_overview(
 
 @router.get("/needs-review", response_model=NeedsReviewCountOut)
 async def get_needs_review_count(
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> NeedsReviewCountOut:
-    stmt = select(func.count()).select_from(Extraction).where(
-        Extraction.review_needed.is_(True),
-        Extraction.status == ExtractionStatus.NEEDS_REVIEW,
+    stmt = (
+        select(func.count())
+        .select_from(Extraction)
+        .where(
+            Extraction.review_needed.is_(True),
+            Extraction.status == ExtractionStatus.NEEDS_REVIEW,
+        )
     )
     if user.role == "ADMIN":
         stmt = stmt.where(Extraction.admin_id == user.admin_id)

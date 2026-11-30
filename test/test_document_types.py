@@ -7,7 +7,6 @@ from app.services.document_prompts import (
     normalize_document_type,
 )
 
-
 EXPECTED_TYPES = {
     "generic",
     "tender",

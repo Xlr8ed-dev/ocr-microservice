@@ -21,14 +21,12 @@ async def main() -> None:
 
     conn = await asyncpg.connect(dsn)
     try:
-        rows = await conn.fetch(
-            """
+        rows = await conn.fetch("""
             SELECT tablename
             FROM pg_tables
             WHERE schemaname = 'public'
             ORDER BY tablename
-            """
-        )
+            """)
     finally:
         await conn.close()
 

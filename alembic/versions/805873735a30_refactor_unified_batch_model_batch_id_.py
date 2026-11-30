@@ -5,16 +5,18 @@ Revises: 4e4826e67b79
 Create Date: 2026-10-26 16:09:50.952025
 
 """
-from typing import Sequence, Union
 
-from alembic import op
+from collections.abc import Sequence
+
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
+from alembic import op
+
 revision: str = "805873735a30"
-down_revision: Union[str, Sequence[str], None] = "4e4826e67b79"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = "4e4826e67b79"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -48,6 +50,12 @@ def upgrade() -> None:
     ]:
         op.execute(f"DROP TYPE IF EXISTS {enum_name} CASCADE")
 
+    # SQLAlchemy keeps a list of the enum types it has created during this run,
+    # and does not create them a second time. Earlier migrations created some of
+    # the types dropped above, so clear the list. Without this line, upgrading an
+    # empty database fails with 'type "document_file_type" does not exist'.
+    op.get_context().impl.memo.clear()
+
     # =========================================================
     # Recreate in dependency order:
     #   1. batches (parent)
@@ -76,22 +84,30 @@ def upgrade() -> None:
         sa.Column(
             "status",
             sa.Enum(
-                "pending", "processing", "completed",
-                "partially_failed", "failed", "cancelled",
+                "pending",
+                "processing",
+                "completed",
+                "partially_failed",
+                "failed",
+                "cancelled",
                 name="batch_status_v2",
             ),
             nullable=False,
             server_default="pending",
         ),
         sa.Column(
-            "created_at", sa.DateTime(timezone=True),
-            server_default=sa.func.now(), nullable=False,
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
-            "updated_at", sa.DateTime(timezone=True),
-            server_default=sa.func.now(), nullable=False,
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
     )
     op.create_index("ix_batches_admin_id", "batches", ["admin_id"])
@@ -109,7 +125,8 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer, autoincrement=True, primary_key=True),
         sa.Column("job_id", sa.String(36), unique=True, nullable=False),
         sa.Column(
-            "batch_id", sa.String(36),
+            "batch_id",
+            sa.String(36),
             sa.ForeignKey("batches.id", ondelete="CASCADE"),
             nullable=False,
         ),
@@ -120,7 +137,10 @@ def upgrade() -> None:
         sa.Column(
             "file_type",
             sa.Enum(
-                "pdf_text", "pdf_scan", "docx", "txt",
+                "pdf_text",
+                "pdf_scan",
+                "docx",
+                "txt",
                 name="document_file_type",
             ),
             nullable=False,
@@ -129,7 +149,11 @@ def upgrade() -> None:
         sa.Column(
             "status",
             sa.Enum(
-                "pending", "extracting", "structuring", "completed", "failed",
+                "pending",
+                "extracting",
+                "structuring",
+                "completed",
+                "failed",
                 name="document_ocr_status",
             ),
             nullable=False,
@@ -146,23 +170,35 @@ def upgrade() -> None:
         sa.Column("error", sa.Text, nullable=True),
         sa.Column("cost_estimate", sa.Float, nullable=True),
         sa.Column(
-            "created_at", sa.DateTime(timezone=True),
-            server_default=sa.func.now(), nullable=False,
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
-            "updated_at", sa.DateTime(timezone=True),
-            server_default=sa.func.now(), nullable=False,
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
     )
     op.create_index("ix_document_ocr_jobs_job_id", "document_ocr_jobs", ["job_id"])
     op.create_index("ix_document_ocr_jobs_batch_id", "document_ocr_jobs", ["batch_id"])
     op.create_index("ix_document_ocr_jobs_admin_id", "document_ocr_jobs", ["admin_id"])
-    op.create_index("ix_document_ocr_jobs_file_type", "document_ocr_jobs", ["file_type"])
+    op.create_index(
+        "ix_document_ocr_jobs_file_type", "document_ocr_jobs", ["file_type"]
+    )
     op.create_index("ix_document_ocr_jobs_status", "document_ocr_jobs", ["status"])
-    op.create_index("ix_document_jobs_admin_created", "document_ocr_jobs", ["admin_id", "created_at"])
-    op.create_index("ix_document_jobs_status_created", "document_ocr_jobs", ["status", "created_at"])
+    op.create_index(
+        "ix_document_jobs_admin_created",
+        "document_ocr_jobs",
+        ["admin_id", "created_at"],
+    )
+    op.create_index(
+        "ix_document_jobs_status_created", "document_ocr_jobs", ["status", "created_at"]
+    )
 
     # --- image_ocr_jobs -------------------------------------------
     op.create_table(
@@ -170,7 +206,8 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer, autoincrement=True, primary_key=True),
         sa.Column("job_id", sa.String(36), unique=True, nullable=False),
         sa.Column(
-            "batch_id", sa.String(36),
+            "batch_id",
+            sa.String(36),
             sa.ForeignKey("batches.id", ondelete="CASCADE"),
             nullable=False,
         ),
@@ -180,8 +217,13 @@ def upgrade() -> None:
         sa.Column(
             "image_type",
             sa.Enum(
-                "invoice", "receipt", "visiting_card", "hotel_menu",
-                "id_card", "handwritten", "generic",
+                "invoice",
+                "receipt",
+                "visiting_card",
+                "hotel_menu",
+                "id_card",
+                "handwritten",
+                "generic",
                 name="image_ocr_type",
             ),
             nullable=False,
@@ -189,7 +231,10 @@ def upgrade() -> None:
         sa.Column(
             "status",
             sa.Enum(
-                "pending", "processing", "completed", "failed",
+                "pending",
+                "processing",
+                "completed",
+                "failed",
                 name="image_ocr_status",
             ),
             nullable=False,
@@ -203,14 +248,18 @@ def upgrade() -> None:
         sa.Column("ai_tokens_in", sa.Integer, nullable=False, server_default="0"),
         sa.Column("ai_tokens_out", sa.Integer, nullable=False, server_default="0"),
         sa.Column(
-            "created_at", sa.DateTime(timezone=True),
-            server_default=sa.func.now(), nullable=False,
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
-            "updated_at", sa.DateTime(timezone=True),
-            server_default=sa.func.now(), nullable=False,
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
     )
     op.create_index("ix_image_ocr_jobs_job_id", "image_ocr_jobs", ["job_id"])
@@ -218,15 +267,20 @@ def upgrade() -> None:
     op.create_index("ix_image_ocr_jobs_admin_id", "image_ocr_jobs", ["admin_id"])
     op.create_index("ix_image_ocr_jobs_image_type", "image_ocr_jobs", ["image_type"])
     op.create_index("ix_image_ocr_jobs_status", "image_ocr_jobs", ["status"])
-    op.create_index("ix_image_jobs_admin_created", "image_ocr_jobs", ["admin_id", "created_at"])
-    op.create_index("ix_image_jobs_type_status", "image_ocr_jobs", ["image_type", "status"])
+    op.create_index(
+        "ix_image_jobs_admin_created", "image_ocr_jobs", ["admin_id", "created_at"]
+    )
+    op.create_index(
+        "ix_image_jobs_type_status", "image_ocr_jobs", ["image_type", "status"]
+    )
 
     # --- extractions ----------------------------------------------
     op.create_table(
         "extractions",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column(
-            "batch_id", sa.String(36),
+            "batch_id",
+            sa.String(36),
             sa.ForeignKey("batches.id", ondelete="CASCADE"),
             nullable=False,
         ),
@@ -248,8 +302,13 @@ def upgrade() -> None:
         sa.Column(
             "status",
             sa.Enum(
-                "pending", "ocr_running", "extracting", "completed",
-                "needs_review", "blurry", "failed",
+                "pending",
+                "ocr_running",
+                "extracting",
+                "completed",
+                "needs_review",
+                "blurry",
+                "failed",
                 name="extraction_status",
             ),
             nullable=False,
@@ -264,14 +323,18 @@ def upgrade() -> None:
         sa.Column("ai_tokens_out", sa.Integer, nullable=False, server_default="0"),
         sa.Column("cost_estimate", sa.Float, nullable=True),
         sa.Column(
-            "created_at", sa.DateTime(timezone=True),
-            server_default=sa.func.now(), nullable=False,
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
-            "updated_at", sa.DateTime(timezone=True),
-            server_default=sa.func.now(), nullable=False,
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
     )
     op.create_index("ix_extractions_batch_id", "extractions", ["batch_id"])
@@ -281,10 +344,18 @@ def upgrade() -> None:
     op.create_index("ix_extractions_created_at", "extractions", ["created_at"])
     op.create_index("ix_extractions_ocr_job_id", "extractions", ["ocr_job_id"])
     op.create_index("ix_extractions_review_needed", "extractions", ["review_needed"])
-    op.create_index("ix_extractions_admin_created", "extractions", ["admin_id", "created_at"])
-    op.create_index("ix_extractions_batch_created", "extractions", ["batch_id", "created_at"])
-    op.create_index("ix_extractions_template_created", "extractions", ["template_id", "created_at"])
-    op.create_index("ix_extractions_status_created", "extractions", ["status", "created_at"])
+    op.create_index(
+        "ix_extractions_admin_created", "extractions", ["admin_id", "created_at"]
+    )
+    op.create_index(
+        "ix_extractions_batch_created", "extractions", ["batch_id", "created_at"]
+    )
+    op.create_index(
+        "ix_extractions_template_created", "extractions", ["template_id", "created_at"]
+    )
+    op.create_index(
+        "ix_extractions_status_created", "extractions", ["status", "created_at"]
+    )
 
     # --- document_analyses ----------------------------------------
     op.create_table(
@@ -292,7 +363,8 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer, autoincrement=True, primary_key=True),
         sa.Column("analysis_id", sa.String(36), unique=True, nullable=False),
         sa.Column(
-            "job_id", sa.String(36),
+            "job_id",
+            sa.String(36),
             sa.ForeignKey("document_ocr_jobs.job_id", ondelete="CASCADE"),
             nullable=False,
         ),
@@ -306,7 +378,10 @@ def upgrade() -> None:
         sa.Column(
             "status",
             sa.Enum(
-                "pending", "processing", "completed", "failed",
+                "pending",
+                "processing",
+                "completed",
+                "failed",
                 name="analysis_status",
             ),
             nullable=False,
@@ -321,19 +396,29 @@ def upgrade() -> None:
         sa.Column("categories_used", postgresql.JSONB, nullable=True),
         sa.Column("max_words_used", sa.Integer, nullable=True),
         sa.Column(
-            "created_at", sa.DateTime(timezone=True),
-            server_default=sa.func.now(), nullable=False,
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
     )
-    op.create_index("ix_document_analyses_analysis_id", "document_analyses", ["analysis_id"])
+    op.create_index(
+        "ix_document_analyses_analysis_id", "document_analyses", ["analysis_id"]
+    )
     op.create_index("ix_document_analyses_job_id", "document_analyses", ["job_id"])
     op.create_index("ix_document_analyses_admin_id", "document_analyses", ["admin_id"])
     op.create_index("ix_document_analyses_status", "document_analyses", ["status"])
-    op.create_index("ix_doc_analyses_job_created", "document_analyses", ["job_id", "created_at"])
-    op.create_index("ix_doc_analyses_admin_created", "document_analyses", ["admin_id", "created_at"])
-    op.create_index("ix_doc_analyses_status_created", "document_analyses", ["status", "created_at"])
+    op.create_index(
+        "ix_doc_analyses_job_created", "document_analyses", ["job_id", "created_at"]
+    )
+    op.create_index(
+        "ix_doc_analyses_admin_created", "document_analyses", ["admin_id", "created_at"]
+    )
+    op.create_index(
+        "ix_doc_analyses_status_created", "document_analyses", ["status", "created_at"]
+    )
 
     # --- image_analyses -------------------------------------------
     op.create_table(
@@ -341,7 +426,8 @@ def upgrade() -> None:
         sa.Column("id", sa.Integer, autoincrement=True, primary_key=True),
         sa.Column("analysis_id", sa.String(36), unique=True, nullable=False),
         sa.Column(
-            "job_id", sa.String(36),
+            "job_id",
+            sa.String(36),
             sa.ForeignKey("image_ocr_jobs.job_id", ondelete="CASCADE"),
             nullable=False,
         ),
@@ -352,7 +438,10 @@ def upgrade() -> None:
         sa.Column(
             "status",
             sa.Enum(
-                "pending", "processing", "completed", "failed",
+                "pending",
+                "processing",
+                "completed",
+                "failed",
                 name="image_analysis_status",
             ),
             nullable=False,
@@ -366,8 +455,10 @@ def upgrade() -> None:
         sa.Column("prompt_version", sa.String(32), nullable=False, server_default="v1"),
         sa.Column("max_words_used", sa.Integer, nullable=True),
         sa.Column(
-            "created_at", sa.DateTime(timezone=True),
-            server_default=sa.func.now(), nullable=False,
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
         ),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
@@ -376,9 +467,15 @@ def upgrade() -> None:
     op.create_index("ix_image_analyses_job_id", "image_analyses", ["job_id"])
     op.create_index("ix_image_analyses_admin_id", "image_analyses", ["admin_id"])
     op.create_index("ix_image_analyses_status", "image_analyses", ["status"])
-    op.create_index("ix_img_analyses_job_created", "image_analyses", ["job_id", "created_at"])
-    op.create_index("ix_img_analyses_admin_created", "image_analyses", ["admin_id", "created_at"])
-    op.create_index("ix_img_analyses_status_created", "image_analyses", ["status", "created_at"])
+    op.create_index(
+        "ix_img_analyses_job_created", "image_analyses", ["job_id", "created_at"]
+    )
+    op.create_index(
+        "ix_img_analyses_admin_created", "image_analyses", ["admin_id", "created_at"]
+    )
+    op.create_index(
+        "ix_img_analyses_status_created", "image_analyses", ["status", "created_at"]
+    )
 
 
 def downgrade() -> None:

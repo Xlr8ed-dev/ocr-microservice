@@ -12,14 +12,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import CurrentUser, current_user
-from app.models import ImageOCRJob, ImageOCRStatus, ImageOCRType, BatchKind
+from app.models import BatchKind, ImageOCRJob, ImageOCRStatus, ImageOCRType
 from app.schemas.batch import BatchCreatedResponse, BatchJobItem
 from app.schemas.common import PaginatedResponse
 from app.schemas.image import (
+    ImageBatchCreateRequest,
     ImageJobOut,
     ImageListOut,
     ImageTypeInfo,
-    ImageTypeListOut, ImageBatchCreateRequest,
+    ImageTypeListOut,
 )
 from app.services.batch_service import create_batch
 from app.services.image_prompts import IMAGE_TYPE_META
@@ -37,6 +38,7 @@ router = APIRouter(prefix="/images", tags=["Images"])
 # TYPES CATALOG (for the FE dropdown)
 # =========================================================
 
+
 @router.get("/types", response_model=ImageTypeListOut)
 async def list_image_types() -> ImageTypeListOut:
     """Supported image types with labels and descriptions."""
@@ -51,11 +53,13 @@ async def list_image_types() -> ImageTypeListOut:
         ],
     )
 
+
 ALLOWED_IMAGE_TYPES = {"jpg", "jpeg", "png", "webp"}
 
 # =========================================================
 # CREATE
 # =========================================================
+
 
 @router.post(
     "",
@@ -79,7 +83,8 @@ async def create_image_batch(
 
     # --- validate file extensions ---------------------------------
     invalid = [
-        f.file_name for f in data.files
+        f.file_name
+        for f in data.files
         if f.file_type.lower().lstrip(".") not in ALLOWED_IMAGE_TYPES
     ]
     if invalid:
@@ -127,11 +132,13 @@ async def create_image_batch(
         db.add(job)
         await db.flush()
 
-        jobs.append(BatchJobItem(
-            id=job.job_id,
-            file_name=file_input.file_name,
-            status=job.status.value,
-        ))
+        jobs.append(
+            BatchJobItem(
+                id=job.job_id,
+                file_name=file_input.file_name,
+                status=job.status.value,
+            )
+        )
         job_ids.append(job.job_id)
 
     # --- dispatch ------------------------------------------------
@@ -149,11 +156,12 @@ async def create_image_batch(
 # GET ONE
 # =========================================================
 
+
 @router.get("/{job_id}", response_model=ImageJobOut)
 async def get_image_job(
-        job_id: str,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    job_id: str,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> ImageJobOut:
     job = await _get_job_scoped(db, job_id, user)
     return job_to_out(job)
@@ -163,14 +171,15 @@ async def get_image_job(
 # LIST
 # =========================================================
 
+
 @router.get("", response_model=PaginatedResponse[ImageListOut])
 async def list_image_jobs(
-        page: int = Query(1, ge=1),
-        items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
-        job_status: str | None = Query(None, alias="status"),
-        image_type: str | None = Query(None),
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    page: int = Query(1, ge=1),
+    items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
+    job_status: str | None = Query(None, alias="status"),
+    image_type: str | None = Query(None),
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[ImageListOut]:
     p = parse_page(page, items)
 
@@ -195,11 +204,7 @@ async def list_image_jobs(
     count_stmt = select(func.count()).select_from(base.subquery())
     total = (await db.scalar(count_stmt)) or 0
 
-    stmt = (
-        base.order_by(ImageOCRJob.created_at.desc())
-        .limit(p.limit)
-        .offset(p.offset)
-    )
+    stmt = base.order_by(ImageOCRJob.created_at.desc()).limit(p.limit).offset(p.offset)
     rows = list((await db.scalars(stmt)).all())
 
     return PaginatedResponse[ImageListOut](
@@ -212,11 +217,12 @@ async def list_image_jobs(
 # DELETE
 # =========================================================
 
+
 @router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_image_job(
-        job_id: str,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    job_id: str,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> None:
     if user.role not in ("ADMIN", "SUPER_ADMIN"):
         raise HTTPException(403, "Only admins can delete image jobs.")
@@ -230,8 +236,11 @@ async def delete_image_job(
 # HELPERS
 # =========================================================
 
+
 async def _get_job_scoped(
-        db: AsyncSession, job_id: str, user: CurrentUser,
+    db: AsyncSession,
+    job_id: str,
+    user: CurrentUser,
 ) -> ImageOCRJob:
     stmt = select(ImageOCRJob).where(ImageOCRJob.job_id == job_id)
     if user.role != "SUPER_ADMIN":
@@ -248,7 +257,9 @@ def job_to_out(job: ImageOCRJob) -> ImageJobOut:
         admin_id=job.admin_id,
         user_id=job.user_id,
         source_url=job.source_url,
-        image_type=job.image_type.value if hasattr(job.image_type, "value") else job.image_type,
+        image_type=(
+            job.image_type.value if hasattr(job.image_type, "value") else job.image_type
+        ),
         status=job.status.value if hasattr(job.status, "value") else job.status,
         output=job.output,
         error=job.error,

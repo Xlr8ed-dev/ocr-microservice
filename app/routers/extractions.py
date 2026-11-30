@@ -13,35 +13,40 @@ The actual work is delegated to a Celery task, same pattern as documents
 and images.
 """
 
-import uuid
-
 import datetime
+import uuid
+from datetime import UTC
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.dependencies import CurrentUser, current_user
 from app.models import (
+    BatchKind,
     Extraction,
     ExtractionJobType,
     ExtractionStatus,
-    Template, BatchKind,
+    Template,
 )
+from app.models import Template as TemplateModel
 from app.schemas.batch import BatchCreatedResponse, BatchJobItem
 from app.schemas.common import PaginatedResponse
 from app.schemas.extraction import (
+    ExtractionBatchCreateRequest,
     ExtractionListItem,
     ExtractionOut,
-    ExtractionResultField, ExtractionPatchRequest, ExtractionBatchCreateRequest,
+    ExtractionPatchRequest,
+    ExtractionResultField,
 )
 from app.services.batch_service import create_batch
 from app.services.extraction_edit import apply_field_edits
 from app.services.extraction_export import export_extraction
 from app.tasks.extraction_tasks import run_extraction
 from app.utils.pagination import DEFAULT_PAGE_SIZE, build_meta, parse_page
-from fastapi.responses import Response
-from app.models import Template as TemplateModel
 
 router = APIRouter(prefix="/extractions", tags=["Extractions"])
 
@@ -59,6 +64,7 @@ DOCUMENT_TYPES = {"pdf", "docx", "txt"}
 # =========================================================
 # CREATE
 # =========================================================
+
 
 @router.post(
     "",
@@ -151,11 +157,13 @@ async def create_extraction_batch(
         db.add(extraction)
         await db.flush()
 
-        jobs.append(BatchJobItem(
-            id=extraction.id,
-            file_name=extraction.file_name,
-            status=extraction.status.value,
-        ))
+        jobs.append(
+            BatchJobItem(
+                id=extraction.id,
+                file_name=extraction.file_name,
+                status=extraction.status.value,
+            )
+        )
         extraction_ids.append(extraction.id)
 
     # --- dispatch -------------------------------------------------
@@ -173,11 +181,12 @@ async def create_extraction_batch(
 # GET ONE
 # =========================================================
 
+
 @router.get("/{extraction_id}", response_model=ExtractionOut)
 async def get_extraction(
-        extraction_id: str,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    extraction_id: str,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> ExtractionOut:
     extraction = await _get_scoped(db, extraction_id, user)
     return _to_out(extraction)
@@ -187,31 +196,33 @@ async def get_extraction(
 # LIST
 # =========================================================
 
+
 @router.get("", response_model=PaginatedResponse[ExtractionListItem])
 async def list_extractions(
-        page: int = Query(1, ge=1),
-        items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
-        batch_id: str | None = Query(None, description="Filter to one batch"),
-        template_id: str | None = Query(None, description="Filter by template"),
-        extraction_status: str | None = Query(
-            None, alias="status",
-            description="pending | ocr_running | extracting | completed | needs_review | blurry | failed",
-        ),
-        review_only: bool = Query(
-            False,
-            description="Only extractions where review_needed is true",
-        ),
-        query: str | None = Query(None, description="Search by file_name"),
-        created_since: str | None = Query(
-            None,
-            description="Inclusive lower bound for created_at (ISO date or datetime)",
-        ),
-        created_before: str | None = Query(
-            None,
-            description="Exclusive upper bound for created_at (ISO date or datetime)",
-        ),
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    page: int = Query(1, ge=1),
+    items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
+    batch_id: str | None = Query(None, description="Filter to one batch"),
+    template_id: str | None = Query(None, description="Filter by template"),
+    extraction_status: str | None = Query(
+        None,
+        alias="status",
+        description="pending | ocr_running | extracting | completed | needs_review | blurry | failed",
+    ),
+    review_only: bool = Query(
+        False,
+        description="Only extractions where review_needed is true",
+    ),
+    query: str | None = Query(None, description="Search by file_name"),
+    created_since: str | None = Query(
+        None,
+        description="Inclusive lower bound for created_at (ISO date or datetime)",
+    ),
+    created_before: str | None = Query(
+        None,
+        description="Exclusive upper bound for created_at (ISO date or datetime)",
+    ),
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[ExtractionListItem]:
     p = parse_page(page, items)
 
@@ -256,11 +267,7 @@ async def list_extractions(
     count_stmt = select(func.count()).select_from(base.subquery())
     total = (await db.scalar(count_stmt)) or 0
 
-    stmt = (
-        base.order_by(Extraction.created_at.desc())
-        .limit(p.limit)
-        .offset(p.offset)
-    )
+    stmt = base.order_by(Extraction.created_at.desc()).limit(p.limit).offset(p.offset)
     rows = list((await db.scalars(stmt)).all())
 
     return PaginatedResponse[ExtractionListItem](
@@ -273,8 +280,11 @@ async def list_extractions(
 # HELPERS
 # =========================================================
 
+
 async def _get_scoped(
-        db: AsyncSession, extraction_id: str, user: CurrentUser,
+    db: AsyncSession,
+    extraction_id: str,
+    user: CurrentUser,
 ) -> Extraction:
     stmt = select(Extraction).where(Extraction.id == extraction_id)
     if user.role != "SUPER_ADMIN":
@@ -300,7 +310,7 @@ def _to_out(extraction: Extraction) -> ExtractionOut:
                 for k, v in extraction.result.items()
                 if isinstance(v, dict)
             }
-        except Exception:
+        except ValidationError:
             # If any field in result is malformed, return raw dict
             result = extraction.result
 
@@ -336,7 +346,7 @@ def _to_out(extraction: Extraction) -> ExtractionOut:
 
 def _parse_datetime(value: str) -> datetime:
     """Parse either a date ('2026-10-19') or ISO datetime ('2026-10-19T10:00:00Z')."""
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     value = value.strip()
     # Try full datetime first
@@ -345,35 +355,32 @@ def _parse_datetime(value: str) -> datetime:
             value = value[:-1] + "+00:00"
         dt = datetime.fromisoformat(value)
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
+            dt = dt.replace(tzinfo=UTC)
         return dt
     except ValueError:
         pass
     # Try date only
-    try:
-        dt = datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=timezone.utc)
-        return dt
-    except ValueError:
-        raise
+    return datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=UTC)
 
 
 # =========================================================
 # PATCH — edit field values
 # =========================================================
 
+
 @router.patch("/{extraction_id}", response_model=ExtractionOut)
 async def patch_extraction(
-        extraction_id: str,
-        data: ExtractionPatchRequest,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    extraction_id: str,
+    data: ExtractionPatchRequest,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> ExtractionOut:
     extraction = await _get_scoped(db, extraction_id, user)
 
     # --- only completed or needs_review can be edited -----------
     if extraction.status not in (
-            ExtractionStatus.COMPLETED,
-            ExtractionStatus.NEEDS_REVIEW,
+        ExtractionStatus.COMPLETED,
+        ExtractionStatus.NEEDS_REVIEW,
     ):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -405,22 +412,23 @@ async def patch_extraction(
 # EXPORT
 # =========================================================
 
+
 @router.get("/{extraction_id}/export")
 async def export_extraction_endpoint(
-        extraction_id: str,
-        format: str = Query(
-            "json",
-            description="json | csv | vcard",
-        ),
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    extraction_id: str,
+    format: str = Query(
+        "json",
+        description="json | csv | vcard",
+    ),
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> Response:
     extraction = await _get_scoped(db, extraction_id, user)
 
     # --- only completed / needs_review can be exported ----------------
     if extraction.status not in (
-            ExtractionStatus.COMPLETED,
-            ExtractionStatus.NEEDS_REVIEW,
+        ExtractionStatus.COMPLETED,
+        ExtractionStatus.NEEDS_REVIEW,
     ):
         raise HTTPException(
             status.HTTP_409_CONFLICT,

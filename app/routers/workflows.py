@@ -6,7 +6,6 @@ from app.dependencies import CurrentUser, current_user
 from app.schemas.workflow import WorkflowRunOut, WorkflowTriggerRequest
 from app.services import workflow_service
 
-
 router = APIRouter(prefix="/workflows", tags=["Workflows"])
 
 

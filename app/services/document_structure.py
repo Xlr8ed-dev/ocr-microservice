@@ -6,7 +6,6 @@ not touch the DB. It is called once per chunk by the document worker.
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any
 
 import httpx
 
@@ -16,13 +15,13 @@ from app.services.document_chunk import Chunk
 from app.services.document_prompts import DEFAULT_DOCUMENT_TYPE, build_ai_payload
 from app.services.requested_content import sanitize_requested_output
 
-
 logger = logging.getLogger(__name__)
 
 
 # =========================================================
 # OUTPUT SHAPE
 # =========================================================
+
 
 @dataclass
 class ChunkResult:
@@ -37,6 +36,7 @@ class ChunkResult:
 # =========================================================
 # PUBLIC ENTRY POINT
 # =========================================================
+
 
 async def structure_chunk(
     chunk: Chunk,
@@ -72,18 +72,13 @@ async def structure_chunk(
         )
         response.raise_for_status()
     except httpx.TimeoutException as exc:
-        raise AIServiceError(
-            f"Chunk {chunk.chunk_index} timed out"
-        ) from exc
+        raise AIServiceError(f"Chunk {chunk.chunk_index} timed out") from exc
     except httpx.HTTPStatusError as exc:
         raise AIServiceError(
-            f"AI returned {exc.response.status_code}: "
-            f"{exc.response.text[:300]}"
+            f"AI returned {exc.response.status_code}: " f"{exc.response.text[:300]}"
         ) from exc
     except httpx.RequestError as exc:
-        raise AIServiceError(
-            "Unable to connect to AI service"
-        ) from exc
+        raise AIServiceError("Unable to connect to AI service") from exc
 
     try:
         raw = response.json()

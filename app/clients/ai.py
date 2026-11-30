@@ -33,8 +33,13 @@ OCR_RESPONSE_SCHEMA: dict[str, Any] = {
         "websites": {"type": "array", "items": {"type": "string"}},
     },
     "required": [
-        "name", "designation", "company",
-        "emails", "phones", "address", "websites",
+        "name",
+        "designation",
+        "company",
+        "emails",
+        "phones",
+        "address",
+        "websites",
     ],
 }
 
@@ -48,6 +53,7 @@ class AIServiceError(Exception):
 # =========================================================
 # RESPONSE ENVELOPE
 # =========================================================
+
 
 def unwrap_ai_response(
     raw: dict[str, Any],
@@ -101,12 +107,13 @@ def unwrap_ai_response(
 # PAYLOAD BUILDER (unchanged behaviour)
 # =========================================================
 
+
 def build_vision_payload(
-        *,
-        prompt: str,
-        image_url: str,
-        image_side: str | None = None,
-        response_schema: dict[str, Any] | None = None,
+    *,
+    prompt: str,
+    image_url: str,
+    image_side: str | None = None,
+    response_schema: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     full_prompt = prompt
     if image_side:
@@ -139,12 +146,13 @@ def build_vision_payload(
 # VISION OCR
 # =========================================================
 
+
 async def vision_ocr(
-        *,
-        image_url: str,
-        prompt: str,
-        image_side: str | None = None,
-        response_schema: dict[str, Any] | None = None,
+    *,
+    image_url: str,
+    prompt: str,
+    image_side: str | None = None,
+    response_schema: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Call the AI service's vision endpoint and return the raw dict.
 
@@ -193,10 +201,11 @@ async def vision_ocr(
 # STT — stub (contract TBD with AI service)
 # =========================================================
 
+
 async def transcribe_audio(
-        *,
-        audio_url: str,
-        txn_id: str,
+    *,
+    audio_url: str,
+    txn_id: str,
 ) -> dict[str, Any]:
     """Placeholder. Wire up once the AI service exposes an STT endpoint."""
     raise AIServiceError("STT not yet implemented in AI client")
@@ -206,10 +215,11 @@ async def transcribe_audio(
 # SUMMARIZE — stub (contract TBD with AI service)
 # =========================================================
 
+
 async def summarize(
-        *,
-        text: str,
-        context: dict[str, Any] | None = None,
+    *,
+    text: str,
+    context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Placeholder. Wire up once the AI service exposes a summarize endpoint."""
     raise AIServiceError("Summarize not yet implemented in AI client")
@@ -261,9 +271,9 @@ RULES:
 
 
 def build_summary_user_prompt(
-        *,
-        notes: str,
-        context: dict[str, Any],
+    *,
+    notes: str,
+    context: dict[str, Any],
 ) -> str:
     interest = context.get("interest")
     interest_line = (
@@ -288,7 +298,10 @@ def build_summary_payload(*, notes: str, context: dict[str, Any]) -> dict[str, A
     return {
         "messages": [
             {"role": "system", "content": SUMMARY_SYSTEM_PROMPT},
-            {"role": "user", "content": build_summary_user_prompt(notes=notes, context=context)},
+            {
+                "role": "user",
+                "content": build_summary_user_prompt(notes=notes, context=context),
+            },
         ],
         "provider": "openai",
         "model": "gpt-4o-mini",
@@ -301,9 +314,9 @@ def build_summary_payload(*, notes: str, context: dict[str, Any]) -> dict[str, A
 
 
 async def summarize_notes(
-        *,
-        notes: str,
-        context: dict[str, Any],
+    *,
+    notes: str,
+    context: dict[str, Any],
 ) -> dict[str, Any]:
     """Call the AI service's text completion endpoint to produce
     notes_summarize and email_notes_summarize.

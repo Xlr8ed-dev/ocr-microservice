@@ -6,7 +6,7 @@ screen — it works the same regardless of what kind of files are in
 the batch.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -37,11 +37,12 @@ router = APIRouter(prefix="/batch", tags=["Batches"])
 # GET ONE BATCH
 # =========================================================
 
+
 @router.get("/{batch_id}", response_model=BatchOut)
 async def get_batch(
-        batch_id: str,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    batch_id: str,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> BatchOut:
     batch = await _get_scoped(db, batch_id, user)
     jobs = await _load_jobs(db, batch)
@@ -68,17 +69,18 @@ async def get_batch(
 # LIST BATCHES
 # =========================================================
 
+
 @router.get("", response_model=PaginatedResponse[BatchListItem])
 async def list_batches(
-        page: int = Query(1, ge=1),
-        items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
-        kind: str | None = Query(
-            None,
-            description="Filter by kind: document | image | extraction",
-        ),
-        batch_status: str | None = Query(None, alias="status"),
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    page: int = Query(1, ge=1),
+    items: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=200),
+    kind: str | None = Query(
+        None,
+        description="Filter by kind: document | image | extraction",
+    ),
+    batch_status: str | None = Query(None, alias="status"),
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> PaginatedResponse[BatchListItem]:
     p = parse_page(page, items)
 
@@ -106,11 +108,7 @@ async def list_batches(
     count_stmt = select(func.count()).select_from(base.subquery())
     total = (await db.scalar(count_stmt)) or 0
 
-    stmt = (
-        base.order_by(Batch.created_at.desc())
-        .limit(p.limit)
-        .offset(p.offset)
-    )
+    stmt = base.order_by(Batch.created_at.desc()).limit(p.limit).offset(p.offset)
     rows = list((await db.scalars(stmt)).all())
 
     return PaginatedResponse[BatchListItem](
@@ -137,11 +135,12 @@ async def list_batches(
 # CANCEL
 # =========================================================
 
+
 @router.delete("/{batch_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def cancel_batch(
-        batch_id: str,
-        user: CurrentUser = Depends(current_user),
-        db: AsyncSession = Depends(get_db),
+    batch_id: str,
+    user: CurrentUser = Depends(current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> None:
     if user.role not in ("ADMIN", "SUPER_ADMIN"):
         raise HTTPException(403, "Only admins can cancel batches.")
@@ -149,10 +148,10 @@ async def cancel_batch(
     batch = await _get_scoped(db, batch_id, user)
 
     if batch.status in (
-            BatchStatus.COMPLETED,
-            BatchStatus.PARTIALLY_FAILED,
-            BatchStatus.FAILED,
-            BatchStatus.CANCELLED,
+        BatchStatus.COMPLETED,
+        BatchStatus.PARTIALLY_FAILED,
+        BatchStatus.FAILED,
+        BatchStatus.CANCELLED,
     ):
         raise HTTPException(
             409,
@@ -165,7 +164,7 @@ async def cancel_batch(
     # If we want hard cancellation, we'd need to track Celery task IDs and
     # call revoke() — deferring that for v2.
     batch.status = BatchStatus.CANCELLED
-    batch.completed_at = datetime.now(timezone.utc)
+    batch.completed_at = datetime.now(UTC)
     await db.flush()
 
 
@@ -173,8 +172,11 @@ async def cancel_batch(
 # HELPERS
 # =========================================================
 
+
 async def _get_scoped(
-        db: AsyncSession, batch_id: str, user: CurrentUser,
+    db: AsyncSession,
+    batch_id: str,
+    user: CurrentUser,
 ) -> Batch:
     stmt = select(Batch).where(Batch.id == batch_id)
     if user.role == "ADMIN":

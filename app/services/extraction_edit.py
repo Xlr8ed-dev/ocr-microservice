@@ -6,7 +6,7 @@ the extraction is now fully resolved.
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,11 +28,12 @@ REVIEW_THRESHOLD = 0.7
 # PUBLIC ENTRY POINT
 # =========================================================
 
+
 async def apply_field_edits(
-        db: AsyncSession,
-        user: CurrentUser,
-        extraction: Extraction,
-        edits: list[ExtractionFieldEdit],
+    db: AsyncSession,
+    user: CurrentUser,
+    extraction: Extraction,
+    edits: list[ExtractionFieldEdit],
 ) -> Extraction:
     """Apply field edits to an extraction. Mutates and returns the row.
 
@@ -57,13 +58,12 @@ async def apply_field_edits(
     if unknown:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"Unknown field key(s): {unknown}. "
-            f"Valid keys: {sorted(valid_keys)}",
+            f"Unknown field key(s): {unknown}. " f"Valid keys: {sorted(valid_keys)}",
         )
 
     # --- apply edits -------------------------------------------------
     result = dict(extraction.result or {})
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     for edit in edits:
         entry = result.get(edit.key) or {
@@ -92,15 +92,17 @@ async def apply_field_edits(
     # Status transition: needs_review → completed when the last
     # low-confidence un-edited required field is now edited.
     if (
-            extraction.status == ExtractionStatus.NEEDS_REVIEW
-            and not extraction.review_needed
+        extraction.status == ExtractionStatus.NEEDS_REVIEW
+        and not extraction.review_needed
     ):
         extraction.status = ExtractionStatus.COMPLETED
 
     await db.flush()
     logger.info(
         "extraction edit id=%s fields=%s review_needed=%s",
-        extraction.id, [e.key for e in edits], extraction.review_needed,
+        extraction.id,
+        [e.key for e in edits],
+        extraction.review_needed,
     )
     return extraction
 
@@ -109,10 +111,11 @@ async def apply_field_edits(
 # HELPERS
 # =========================================================
 
+
 def _recompute_review_needed(
-        *,
-        result: dict,
-        template_fields: list[dict],
+    *,
+    result: dict,
+    template_fields: list[dict],
 ) -> bool:
     """True if any REQUIRED field is BOTH un-edited AND below threshold.
 
@@ -135,9 +138,9 @@ def _recompute_review_needed(
 
 
 def _recompute_min_confidence(
-        *,
-        result: dict,
-        template_fields: list[dict],
+    *,
+    result: dict,
+    template_fields: list[dict],
 ) -> float:
     """Min confidence across required fields, treating edited fields
     as 1.0 (human-verified)."""

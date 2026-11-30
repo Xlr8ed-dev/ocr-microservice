@@ -55,6 +55,7 @@ def _close_client(previous):
 # Envelope helper
 # ---------------------------------------------------------
 
+
 def test_unwrap_reads_nested_structured_output_and_token_usage():
     raw = _envelope({"blocks": [{"type": "paragraph", "text": "hi"}]})
 
@@ -87,6 +88,7 @@ def test_unwrap_raises_when_service_reports_failure():
 # ---------------------------------------------------------
 # Document structuring
 # ---------------------------------------------------------
+
 
 def test_structure_chunk_calls_plural_endpoint_and_reads_structured_output():
     captured = {}
@@ -154,9 +156,7 @@ def test_structure_chunk_reads_requested_from_structured_output():
 
     previous = _swap_client(handler)
     try:
-        result = asyncio.run(
-            structure_chunk(chunk, requested_keys=["invoice_number"])
-        )
+        result = asyncio.run(structure_chunk(chunk, requested_keys=["invoice_number"]))
     finally:
         _close_client(previous)
 
@@ -190,6 +190,7 @@ def test_structure_chunk_raises_on_http_404():
 # ---------------------------------------------------------
 # Every completion caller uses the plural path
 # ---------------------------------------------------------
+
 
 def test_extraction_post_ai_uses_plural_path():
     from app.tasks import extraction_tasks
@@ -259,6 +260,7 @@ def test_summarize_notes_uses_plural_path_and_structured_output():
 # ---------------------------------------------------------
 # Extraction result parsing reads structured fields
 # ---------------------------------------------------------
+
 
 def test_parse_extraction_result_on_structured_output():
     from app.services.extraction_prompts import parse_extraction_result
