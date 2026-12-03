@@ -3,6 +3,7 @@ from typing import Any
 import httpx
 
 from app.clients.http import clients
+from app.services.ai_context import attach_user_details
 from app.services.s3_service import normalize_download_url
 
 # =========================================================
@@ -114,12 +115,13 @@ def build_vision_payload(
     image_url: str,
     image_side: str | None = None,
     response_schema: dict[str, Any] | None = None,
+    user_details: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     full_prompt = prompt
     if image_side:
         full_prompt += f"\n[Image side: {image_side}]"
 
-    return {
+    payload = {
         "messages": [
             {
                 "role": "system",
@@ -140,6 +142,7 @@ def build_vision_payload(
         "max_tokens": 2000,
         "response_schema": response_schema or OCR_RESPONSE_SCHEMA,
     }
+    return attach_user_details(payload, user_details)
 
 
 # =========================================================
@@ -153,6 +156,7 @@ async def vision_ocr(
     prompt: str,
     image_side: str | None = None,
     response_schema: dict[str, Any] | None = None,
+    user_details: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Call the AI service's vision endpoint and return the raw dict.
 
@@ -171,6 +175,7 @@ async def vision_ocr(
         image_url=image_url,
         image_side=image_side,
         response_schema=response_schema,
+        user_details=user_details,
     )
 
     try:
@@ -294,8 +299,13 @@ def build_summary_user_prompt(
     )
 
 
-def build_summary_payload(*, notes: str, context: dict[str, Any]) -> dict[str, Any]:
-    return {
+def build_summary_payload(
+    *,
+    notes: str,
+    context: dict[str, Any],
+    user_details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    payload = {
         "messages": [
             {"role": "system", "content": SUMMARY_SYSTEM_PROMPT},
             {
@@ -311,12 +321,14 @@ def build_summary_payload(*, notes: str, context: dict[str, Any]) -> dict[str, A
         "max_tokens": 500,
         "response_schema": SUMMARY_RESPONSE_SCHEMA,
     }
+    return attach_user_details(payload, user_details)
 
 
 async def summarize_notes(
     *,
     notes: str,
     context: dict[str, Any],
+    user_details: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Call the AI service's text completion endpoint to produce
     notes_summarize and email_notes_summarize.
@@ -332,7 +344,11 @@ async def summarize_notes(
     """
     assert clients.ai is not None, "AI client not initialised"
 
-    payload = build_summary_payload(notes=notes, context=context)
+    payload = build_summary_payload(
+        notes=notes,
+        context=context,
+        user_details=user_details,
+    )
 
     try:
         response = await clients.ai.post("api/v1/chat/completions", json=payload)

@@ -3,6 +3,8 @@ from typing import Any
 
 import httpx
 
+from app.services.ai_context import attach_user_details
+
 AI_SERVICE_URL = os.getenv("AI_SERVICE_URL", "http://192.168.1.34:8000/")
 AI_SERVICE_TIMEOUT = float(os.getenv("AI_SERVICE_TIMEOUT", "120"))
 AI_SERVICE_API_KEY = os.getenv(
@@ -52,13 +54,14 @@ def build_vision_payload(
     prompt: str,
     image_url: str,
     image_side: str | None = None,
+    user_details: dict[str, Any] | None = None,
 ) -> dict:
     full_prompt = prompt
 
     if image_side:
         full_prompt += f"\n[Image side: {image_side}]"
 
-    return {
+    payload = {
         "messages": [
             {
                 "role": "system",
@@ -88,6 +91,7 @@ def build_vision_payload(
         "max_tokens": 2000,
         "response_schema": OCR_RESPONSE_SCHEMA,
     }
+    return attach_user_details(payload, user_details)
 
 
 async def process_image(
@@ -101,7 +105,12 @@ async def process_image(
     if not image_url:
         raise AIServiceError("Image URL is empty")
 
-    payload = build_vision_payload(prompt, image_url, image_side)
+    payload = build_vision_payload(
+        prompt,
+        image_url,
+        image_side,
+        user_details=user_details,
+    )
     url = f"{AI_SERVICE_URL}api/v1/chat/vision"
     headers = {
         "Content-Type": "application/json",

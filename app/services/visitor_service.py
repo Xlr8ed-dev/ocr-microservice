@@ -23,6 +23,7 @@ from app.schemas.visitor import (
     VisitorUpdate,
 )
 from app.services import ocr_service
+from app.services.ai_context import build_ai_user_details
 from app.utils.pagination import Page
 
 logger = logging.getLogger(__name__)
@@ -384,6 +385,7 @@ async def create_visitor(
         await db.flush()
 
     # --- 5. OCR dispatch happens in 5.4 ------------------------
+    user_details = build_ai_user_details(user)
     primary = data.visiting_card.primary
     await ocr_service.enqueue_primary_ocr(
         db,
@@ -392,6 +394,7 @@ async def create_visitor(
         back_url=primary.back,
         admin_id=user.admin_id,
         user_id=user.id,
+        user_details=user_details,
     )
 
     secondary_cards = [
@@ -406,6 +409,7 @@ async def create_visitor(
             cards=secondary_cards,
             admin_id=user.admin_id,
             user_id=user.id,
+            user_details=user_details,
         )
 
     return visitor, workflow_run

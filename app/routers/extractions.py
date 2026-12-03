@@ -42,6 +42,7 @@ from app.schemas.extraction import (
     ExtractionPatchRequest,
     ExtractionResultField,
 )
+from app.services.ai_context import build_ai_user_details
 from app.services.batch_service import create_batch
 from app.services.extraction_edit import apply_field_edits
 from app.services.extraction_export import export_extraction
@@ -167,8 +168,12 @@ async def create_extraction_batch(
         extraction_ids.append(extraction.id)
 
     # --- dispatch -------------------------------------------------
+    user_details = build_ai_user_details(user)
     for extraction_id in extraction_ids:
-        run_extraction.apply_async(args=[extraction_id])
+        run_extraction.apply_async(
+            args=[extraction_id],
+            kwargs={"user_details": user_details},
+        )
 
     return BatchCreatedResponse(
         batch_id=batch.id,

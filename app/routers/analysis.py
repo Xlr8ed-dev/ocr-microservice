@@ -43,6 +43,7 @@ from app.schemas.analysis import (
     ImageAnalyzeRequest,
 )
 from app.schemas.common import PaginatedResponse
+from app.services.ai_context import build_ai_user_details
 from app.services.analysis_prompts import DEFAULT_DOCUMENT_CATEGORIES
 from app.tasks.analysis_tasks import (
     run_document_analysis,
@@ -99,7 +100,10 @@ async def create_document_analysis(
     db.add(analysis)
     await db.flush()
 
-    run_document_analysis.apply_async(args=[analysis.analysis_id])
+    run_document_analysis.apply_async(
+        args=[analysis.analysis_id],
+        kwargs={"user_details": build_ai_user_details(user)},
+    )
 
     return AnalysisAccepted(
         analysis_id=analysis.analysis_id,
@@ -240,7 +244,10 @@ async def create_image_analysis(
     db.add(analysis)
     await db.flush()
 
-    run_image_analysis.apply_async(args=[analysis.analysis_id])
+    run_image_analysis.apply_async(
+        args=[analysis.analysis_id],
+        kwargs={"user_details": build_ai_user_details(user)},
+    )
 
     return AnalysisAccepted(
         analysis_id=analysis.analysis_id,

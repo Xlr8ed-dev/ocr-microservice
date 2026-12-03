@@ -45,6 +45,7 @@ async def structure_chunk(
     document_type: str = DEFAULT_DOCUMENT_TYPE,
     requested_keys: list[str] | None = None,
     requested_prompt: str | None = None,
+    user_details: dict | None = None,
 ) -> ChunkResult:
     """Send one chunk to the AI service and return its structured blocks.
 
@@ -61,6 +62,7 @@ async def structure_chunk(
         document_type=document_type,
         requested_keys=requested_keys,
         requested_prompt=requested_prompt,
+        user_details=user_details,
     )
 
     assert clients.ai is not None, "AI client not initialised"

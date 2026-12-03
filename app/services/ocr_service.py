@@ -23,6 +23,7 @@ async def enqueue_primary_ocr(
     back_url: str | None,
     admin_id: int,
     user_id: int,
+    user_details: dict | None = None,
 ) -> OCRJob | None:
     """Insert an OCRJob row and dispatch the Celery task.
 
@@ -48,7 +49,10 @@ async def enqueue_primary_ocr(
 
     # dispatch after flush — Celery might run inline in eager mode,
     # in which case it needs the row to already exist.
-    run_ocr_primary.apply_async(args=[job.job_id])
+    run_ocr_primary.apply_async(
+        args=[job.job_id],
+        kwargs={"user_details": user_details},
+    )
 
     return job
 
@@ -60,6 +64,7 @@ async def enqueue_secondary_ocr(
     cards: list[tuple[str | None, str | None]],
     admin_id: int,
     user_id: int,
+    user_details: dict | None = None,
 ) -> OCRJob | None:
     """Insert an OCRJob for secondary cards and dispatch."""
     valid_cards = [[f, b] for (f, b) in cards if f or b]
@@ -81,7 +86,10 @@ async def enqueue_secondary_ocr(
     db.add(job)
     await db.flush()
 
-    run_ocr_secondary.apply_async(args=[job.job_id])
+    run_ocr_secondary.apply_async(
+        args=[job.job_id],
+        kwargs={"user_details": user_details},
+    )
     return job
 
 

@@ -66,11 +66,22 @@ COST_PER_IMAGE_ANALYSIS_INR = 1.0
     retry_jitter=True,
     max_retries=3,
 )
-def run_document_analysis(self, analysis_id: str) -> dict:
-    return run_async_safely(_do_run_document_analysis, analysis_id)
+def run_document_analysis(
+    self,
+    analysis_id: str,
+    user_details: dict | None = None,
+) -> dict:
+    return run_async_safely(
+        _do_run_document_analysis,
+        analysis_id,
+        user_details,
+    )
 
 
-async def _do_run_document_analysis(analysis_id: str) -> dict:
+async def _do_run_document_analysis(
+    analysis_id: str,
+    user_details: dict | None = None,
+) -> dict:
     await clients.startup()
     try:
         # --- 1. Load analysis row ---
@@ -121,6 +132,7 @@ async def _do_run_document_analysis(analysis_id: str) -> dict:
             digest=digest,
             categories=categories,
             max_words=max_words,
+            user_details=user_details,
         )
 
         try:
@@ -195,11 +207,22 @@ async def _do_run_document_analysis(analysis_id: str) -> dict:
     retry_jitter=True,
     max_retries=3,
 )
-def run_image_analysis(self, analysis_id: str) -> dict:
-    return run_async_safely(_do_run_image_analysis, analysis_id)
+def run_image_analysis(
+    self,
+    analysis_id: str,
+    user_details: dict | None = None,
+) -> dict:
+    return run_async_safely(
+        _do_run_image_analysis,
+        analysis_id,
+        user_details,
+    )
 
 
-async def _do_run_image_analysis(analysis_id: str) -> dict:
+async def _do_run_image_analysis(
+    analysis_id: str,
+    user_details: dict | None = None,
+) -> dict:
     await clients.startup()
     try:
         # --- 1. Load analysis row ---
@@ -247,6 +270,7 @@ async def _do_run_image_analysis(analysis_id: str) -> dict:
             image_type=image_type,
             output_json=output,
             max_words=max_words,
+            user_details=user_details,
         )
 
         try:

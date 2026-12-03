@@ -38,11 +38,18 @@ logger = logging.getLogger(__name__)
     retry_jitter=True,
     max_retries=3,
 )
-def run_image_ocr(self, job_id: str) -> dict:
-    return run_async_safely(_do_run_image_ocr, job_id)
+def run_image_ocr(
+    self,
+    job_id: str,
+    user_details: dict | None = None,
+) -> dict:
+    return run_async_safely(_do_run_image_ocr, job_id, user_details)
 
 
-async def _do_run_image_ocr(job_id: str) -> dict:
+async def _do_run_image_ocr(
+    job_id: str,
+    user_details: dict | None = None,
+) -> dict:
     await clients.startup()
     started = time.monotonic()
     try:
@@ -85,6 +92,7 @@ async def _do_run_image_ocr(job_id: str) -> dict:
                     requested_keys=requested_keys,
                     requested_prompt=requested_prompt,
                 ),
+                user_details=user_details,
             )
         except AIServiceError as exc:
             await _fail(job_id, str(exc)[:2000])
