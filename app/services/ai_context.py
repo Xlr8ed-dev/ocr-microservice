@@ -2,14 +2,26 @@
 
 The AI service attributes usage (and therefore billing) to a user and an
 organization. Every AI request therefore carries the caller's auth-service
-identity inside ``metadata.user_details``.
-
-The AI gateway accepts a free-form ``metadata`` object on all chat/vision
-endpoints, so this is the compatible place for the extra fields: adding them
-at the request root would be rejected by the current schema.
+identity as the top-level ``user`` object, matching the AI service's request
+schema.
 """
 
+import json
 from typing import Any
+
+
+def log_ai_request(endpoint: str, payload: dict[str, Any]) -> None:
+    """Print the exact body sent to the AI service.
+
+    Useful when checking that the top-level ``user`` object reaches the gateway.
+    The full payload (prompts, image urls, document text) is printed, so this
+    is debug output and can be removed once attribution is verified.
+    """
+    try:
+        body = json.dumps(payload, ensure_ascii=False, indent=2, default=str)
+    except (TypeError, ValueError):
+        body = repr(payload)
+    print(f"\n[AI REQUEST] POST {endpoint}\n{body}\n", flush=True)
 
 
 def _text(value: Any) -> str:
@@ -55,16 +67,13 @@ def attach_user_details(
     payload: dict[str, Any],
     user_details: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Merge ``user_details`` into a request payload's metadata.
+    """Attach ``user_details`` to a request payload as its top-level ``user``.
 
-    Existing metadata is preserved. ``None``/empty details leave the payload
-    untouched so calls made before auth context is available still work.
+    ``None``/empty details leave the payload untouched so calls made before
+    auth context is available still work.
     """
     if not user_details:
         return payload
 
-    metadata = payload.get("metadata")
-    metadata = dict(metadata) if isinstance(metadata, dict) else {}
-    metadata["user_details"] = user_details
-    payload["metadata"] = metadata
+    payload["user"] = user_details
     return payload

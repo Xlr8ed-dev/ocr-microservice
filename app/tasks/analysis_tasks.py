@@ -29,6 +29,7 @@ from app.models import (
     ImageOCRJob,
     ImageOCRStatus,
 )
+from app.services.ai_context import log_ai_request
 from app.services.analysis_input import (
     blocks_to_digest,
     image_output_to_digest,
@@ -329,6 +330,7 @@ async def _do_run_image_analysis(
 async def _post_ai(payload: dict) -> dict:
     """Post to /api/v1/chat/completions and return the parsed JSON."""
     assert clients.ai is not None, "AI client not initialised"
+    # log_ai_request("api/v1/chat/completions", payload)
     try:
         response = await clients.ai.post(
             "api/v1/chat/completions",

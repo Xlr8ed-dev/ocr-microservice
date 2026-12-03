@@ -3,7 +3,7 @@ from typing import Any
 import httpx
 
 from app.clients.http import clients
-from app.services.ai_context import attach_user_details
+from app.services.ai_context import attach_user_details, log_ai_request
 from app.services.s3_service import normalize_download_url
 
 # =========================================================
@@ -178,6 +178,8 @@ async def vision_ocr(
         user_details=user_details,
     )
 
+    # log_ai_request("api/v1/chat/vision", payload)
+
     try:
         response = await clients.ai.post("api/v1/chat/vision", json=payload)
         response.raise_for_status()
@@ -349,6 +351,8 @@ async def summarize_notes(
         context=context,
         user_details=user_details,
     )
+
+    # log_ai_request("api/v1/chat/completions", payload)
 
     try:
         response = await clients.ai.post("api/v1/chat/completions", json=payload)

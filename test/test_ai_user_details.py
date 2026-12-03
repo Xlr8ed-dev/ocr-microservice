@@ -1,8 +1,8 @@
 """Every AI request must carry the caller's auth identity.
 
 The AI aggregator attributes usage to a user and an organization, so the
-builders all accept ``user_details`` and attach it under ``metadata`` (the only
-free-form field the gateway accepts).
+builders all accept ``user_details`` and attach it as the top-level ``user``
+object the AI service's request schema expects.
 """
 
 import uuid
@@ -91,22 +91,29 @@ def test_build_ai_user_details_normalises_missing_values():
     assert details["role"] == "AGENT"
 
 
-def test_attach_user_details_preserves_existing_metadata():
+def test_attach_user_details_sets_top_level_user():
+    payload = {"messages": []}
+
+    attach_user_details(payload, {"id": "u-1"})
+
+    assert payload["user"] == {"id": "u-1"}
+    assert "metadata" not in payload
+
+
+def test_attach_user_details_preserves_existing_fields():
     payload = {"messages": [], "metadata": {"trace_id": "abc"}}
 
     attach_user_details(payload, {"id": "u-1"})
 
-    assert payload["metadata"] == {
-        "trace_id": "abc",
-        "user_details": {"id": "u-1"},
-    }
+    assert payload["metadata"] == {"trace_id": "abc"}
+    assert payload["user"] == {"id": "u-1"}
 
 
 def test_attach_user_details_skips_empty_details():
     payload = {"messages": []}
 
     assert attach_user_details(payload, None) is payload
-    assert "metadata" not in payload
+    assert "user" not in payload
 
 
 def test_vision_payload_includes_user_details():
@@ -116,7 +123,7 @@ def test_vision_payload_includes_user_details():
         user_details=EXPECTED,
     )
 
-    assert payload["metadata"]["user_details"] == EXPECTED
+    assert payload["user"] == EXPECTED
 
 
 def test_summary_payload_includes_user_details():
@@ -126,4 +133,4 @@ def test_summary_payload_includes_user_details():
         user_details=EXPECTED,
     )
 
-    assert payload["metadata"]["user_details"] == EXPECTED
+    assert payload["user"] == EXPECTED

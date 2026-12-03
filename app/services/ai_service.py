@@ -3,7 +3,7 @@ from typing import Any
 
 import httpx
 
-from app.services.ai_context import attach_user_details
+from app.services.ai_context import attach_user_details, log_ai_request
 
 AI_SERVICE_URL = os.getenv("AI_SERVICE_URL", "http://192.168.1.34:8000/")
 AI_SERVICE_TIMEOUT = float(os.getenv("AI_SERVICE_TIMEOUT", "120"))
@@ -116,6 +116,8 @@ async def process_image(
         "Content-Type": "application/json",
         "X-API-Key": AI_SERVICE_API_KEY,
     }
+
+    # log_ai_request("api/v1/chat/vision", payload)
 
     try:
         async with httpx.AsyncClient(timeout=AI_SERVICE_TIMEOUT) as client:

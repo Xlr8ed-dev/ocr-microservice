@@ -25,6 +25,7 @@ from app.models import (
     ExtractionStatus,
     Template,
 )
+from app.services.ai_context import log_ai_request
 from app.services.batch_service import refresh_batch_counters
 from app.services.blurry_check import is_blurry
 from app.services.document_chunk import chunk_document
@@ -425,6 +426,7 @@ async def _post_ai(path: str, payload: dict) -> dict:
     import httpx
 
     assert clients.ai is not None, "AI client not initialised"
+    # log_ai_request(path, payload)
     try:
         response = await clients.ai.post(path, json=payload)
         response.raise_for_status()
