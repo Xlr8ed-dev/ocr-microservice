@@ -11,6 +11,7 @@ import httpx
 
 from app.clients.ai import AIServiceError, unwrap_ai_response
 from app.clients.http import clients
+from app.services.ai_context import log_ai_request
 from app.services.document_chunk import Chunk
 from app.services.document_prompts import DEFAULT_DOCUMENT_TYPE, build_ai_payload
 from app.services.requested_content import sanitize_requested_output
@@ -45,6 +46,7 @@ async def structure_chunk(
     document_type: str = DEFAULT_DOCUMENT_TYPE,
     requested_keys: list[str] | None = None,
     requested_prompt: str | None = None,
+    user_details: dict | None = None,
 ) -> ChunkResult:
     """Send one chunk to the AI service and return its structured blocks.
 
@@ -61,9 +63,12 @@ async def structure_chunk(
         document_type=document_type,
         requested_keys=requested_keys,
         requested_prompt=requested_prompt,
+        user_details=user_details,
     )
 
     assert clients.ai is not None, "AI client not initialised"
+
+    # log_ai_request("api/v1/chat/completions", payload)
 
     try:
         response = await clients.ai.post(

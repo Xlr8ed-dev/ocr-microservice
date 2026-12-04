@@ -12,6 +12,7 @@ schema under an optional `requested` object.
 
 import copy
 
+from app.services.ai_context import attach_user_details
 from app.services.requested_content import (
     build_requested_instructions,
     build_requested_response_schema,
@@ -413,6 +414,7 @@ def build_ai_payload(
     requested_keys: list[str] | None = None,
     requested_prompt: str | None = None,
     model: str = "gpt-4o-mini",
+    user_details: dict | None = None,
 ) -> dict:
     """Assemble the /chat/completion request body."""
     user_prompt = build_user_prompt(
@@ -442,7 +444,7 @@ def build_ai_payload(
         DOCUMENT_TYPE_META[DEFAULT_DOCUMENT_TYPE],
     )
 
-    return {
+    payload = {
         "messages": [
             {"role": "system", "content": meta["system_prompt"]},
             {"role": "user", "content": user_prompt},
@@ -455,3 +457,4 @@ def build_ai_payload(
         "max_tokens": 8000,
         "response_schema": schema,
     }
+    return attach_user_details(payload, user_details)

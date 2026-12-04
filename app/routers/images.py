@@ -22,6 +22,7 @@ from app.schemas.image import (
     ImageTypeInfo,
     ImageTypeListOut,
 )
+from app.services.ai_context import build_ai_user_details
 from app.services.batch_service import create_batch
 from app.services.image_prompts import IMAGE_TYPE_META
 from app.services.requested_content import (
@@ -142,8 +143,12 @@ async def create_image_batch(
         job_ids.append(job.job_id)
 
     # --- dispatch ------------------------------------------------
+    user_details = build_ai_user_details(user)
     for job_id in job_ids:
-        run_image_ocr.apply_async(args=[job_id])
+        run_image_ocr.apply_async(
+            args=[job_id],
+            kwargs={"user_details": user_details},
+        )
 
     return BatchCreatedResponse(
         batch_id=batch.id,

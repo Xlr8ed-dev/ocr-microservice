@@ -86,8 +86,14 @@ def run_document_ocr(
     self,
     job_id: str,
     document_type: str = DEFAULT_DOCUMENT_TYPE,
+    user_details: dict | None = None,
 ) -> dict:
-    return run_async_safely(_do_run_document_ocr, job_id, document_type)
+    return run_async_safely(
+        _do_run_document_ocr,
+        job_id,
+        document_type,
+        user_details,
+    )
 
 
 # =========================================================
@@ -98,6 +104,7 @@ def run_document_ocr(
 async def _do_run_document_ocr(
     job_id: str,
     document_type: str = DEFAULT_DOCUMENT_TYPE,
+    user_details: dict | None = None,
 ) -> dict:
     await clients.startup()
     started = time.monotonic()
@@ -206,6 +213,7 @@ async def _do_run_document_ocr(
                     document_type=document_type,
                     requested_keys=requested_keys,
                     requested_prompt=requested_prompt,
+                    user_details=user_details,
                 )
             except AIServiceError as exc:
                 # Without this the job would sit in `structuring` forever and

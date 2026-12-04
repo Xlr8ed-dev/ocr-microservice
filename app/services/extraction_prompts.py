@@ -8,6 +8,8 @@ Two variants:
 Both use the same field schema from the template.
 """
 
+from app.services.ai_context import attach_user_details
+
 # =========================================================
 # IMAGE EXTRACTION
 # =========================================================
@@ -141,9 +143,10 @@ def build_image_extraction_payload(
     template_description: str,
     fields: list[dict],
     model: str = "gpt-4o-mini",
+    user_details: dict | None = None,
 ) -> dict:
     """Assemble the /chat/vision request for image extraction."""
-    return {
+    payload = {
         "messages": [
             {
                 "role": "system",
@@ -181,6 +184,7 @@ def build_image_extraction_payload(
         "max_tokens": 4000,
         "response_schema": build_image_response_schema(fields),
     }
+    return attach_user_details(payload, user_details)
 
 
 def build_document_extraction_payload(
@@ -190,9 +194,10 @@ def build_document_extraction_payload(
     template_description: str,
     fields: list[dict],
     model: str = "gpt-4o-mini",
+    user_details: dict | None = None,
 ) -> dict:
     """Assemble the /chat/completion request for document extraction."""
-    return {
+    payload = {
         "messages": [
             {
                 "role": "system",
@@ -215,6 +220,7 @@ def build_document_extraction_payload(
         "max_tokens": 4000,
         "response_schema": build_document_response_schema(fields),
     }
+    return attach_user_details(payload, user_details)
 
 
 # =========================================================

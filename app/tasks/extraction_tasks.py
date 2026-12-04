@@ -25,6 +25,7 @@ from app.models import (
     ExtractionStatus,
     Template,
 )
+from app.services.ai_context import log_ai_request
 from app.services.batch_service import refresh_batch_counters
 from app.services.blurry_check import is_blurry
 from app.services.document_chunk import chunk_document
@@ -72,8 +73,12 @@ COST_PER_EXTRACTION_INR = 3.0
     retry_jitter=True,
     max_retries=2,
 )
-def run_extraction(self, extraction_id: str) -> dict:
-    return run_async_safely(_do_run_extraction, extraction_id)
+def run_extraction(
+    self,
+    extraction_id: str,
+    user_details: dict | None = None,
+) -> dict:
+    return run_async_safely(_do_run_extraction, extraction_id, user_details)
 
 
 # =========================================================
@@ -81,7 +86,10 @@ def run_extraction(self, extraction_id: str) -> dict:
 # =========================================================
 
 
-async def _do_run_extraction(extraction_id: str) -> dict:
+async def _do_run_extraction(
+    extraction_id: str,
+    user_details: dict | None = None,
+) -> dict:
     await clients.startup()
     try:
         # --- 1. Load extraction + template --------------------------
@@ -130,6 +138,7 @@ async def _do_run_extraction(extraction_id: str) -> dict:
                 template_name,
                 template_desc,
                 fields,
+                user_details,
             )
         elif job_type == ExtractionJobType.DOCUMENT:
             return await _run_document_path(
@@ -139,6 +148,7 @@ async def _do_run_extraction(extraction_id: str) -> dict:
                 template_name,
                 template_desc,
                 fields,
+                user_details,
             )
         else:
             await _fail(extraction_id, f"Unknown ocr_job_type: {job_type}")
@@ -160,6 +170,7 @@ async def _run_image_path(
     template_name: str,
     template_desc: str,
     fields: list[dict],
+    user_details: dict | None = None,
 ) -> dict:
     # --- pre-flight blurry check ---
     try:
@@ -192,6 +203,7 @@ async def _run_image_path(
         template_name=template_name,
         template_description=template_desc,
         fields=fields,
+        user_details=user_details,
     )
 
     try:
@@ -221,6 +233,7 @@ async def _run_document_path(
     template_name: str,
     template_desc: str,
     fields: list[dict],
+    user_details: dict | None = None,
 ) -> dict:
     # --- 1. text extraction ---
     try:
@@ -261,6 +274,7 @@ async def _run_document_path(
         chunk_result = await structure_chunk(
             chunk,
             previous_last_block=previous_last_block,
+            user_details=user_details,
         )
         results.append(chunk_result)
 
@@ -284,6 +298,7 @@ async def _run_document_path(
         template_name=template_name,
         template_description=template_desc,
         fields=fields,
+        user_details=user_details,
     )
 
     try:
@@ -411,6 +426,7 @@ async def _post_ai(path: str, payload: dict) -> dict:
     import httpx
 
     assert clients.ai is not None, "AI client not initialised"
+    # log_ai_request(path, payload)
     try:
         response = await clients.ai.post(path, json=payload)
         response.raise_for_status()

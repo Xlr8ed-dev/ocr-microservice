@@ -26,9 +26,19 @@ class CurrentUser:
     # Useful for display/debugging; never used for authorisation.
     email: str | None = None
     first_name: str | None = None
+    middle_name: str | None = None
     last_name: str | None = None
     full_name: str | None = None
+    is_email_verified: bool = False
+    is_mobile_verified: bool = False
+    organization_id: str | None = None
     organization_slug: str | None = None
+    organization_name: str | None = None
+    organization_account_type: str | None = None
+    organization_type: str | None = None
+    # The caller's OrganizationRole in the auth service (owner/admin/member),
+    # distinct from this service's mapped `role` above.
+    organization_role: str | None = None
     # The raw auth-service UUID for this identity. FE echoes it back as
     # X-User-Id on protected requests.
     auth_user_id: str | None = None
@@ -113,9 +123,21 @@ def _current_user_from_profile(profile) -> CurrentUser:
         company_name=profile.organization_name,
         email=profile.email,
         first_name=profile.first_name,
+        middle_name=profile.middle_name,
         last_name=profile.last_name,
         full_name=profile.full_name,
+        is_email_verified=profile.is_email_verified,
+        is_mobile_verified=profile.is_mobile_verified,
+        organization_id=(
+            str(profile.organization_id)
+            if profile.organization_id is not None
+            else None
+        ),
         organization_slug=profile.organization_slug,
+        organization_name=profile.organization_name,
+        organization_account_type=profile.organization_account_type,
+        organization_type=profile.organization_type,
+        organization_role=profile.role,
         auth_user_id=str(profile.id),
     )
 

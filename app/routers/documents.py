@@ -28,6 +28,7 @@ from app.schemas.document import (
     DocumentTypeInfo,
     DocumentTypeListOut,
 )
+from app.services.ai_context import build_ai_user_details
 from app.services.batch_service import create_batch
 from app.services.document_export import (
     render_blocks_as_markdown,
@@ -157,8 +158,12 @@ async def create_document_batch(
 
     # --- dispatch workers -----------------------------------------
     # Dispatch after flush — worker may start immediately and needs the row
+    user_details = build_ai_user_details(user)
     for job_id in job_ids:
-        run_document_ocr.apply_async(args=[job_id, document_type])
+        run_document_ocr.apply_async(
+            args=[job_id, document_type],
+            kwargs={"user_details": user_details},
+        )
 
     return BatchCreatedResponse(
         batch_id=batch.id,

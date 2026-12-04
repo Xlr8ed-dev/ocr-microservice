@@ -5,6 +5,8 @@ both. Documents get a category + confidence; images only get tags because
 the image_type already tells us what they are.
 """
 
+from app.services.ai_context import attach_user_details
+
 # =========================================================
 # DEFAULT CATEGORIES (documents)
 # =========================================================
@@ -174,9 +176,10 @@ def build_document_analysis_payload(
     categories: list[str],
     max_words: int,
     model: str = "gpt-4o-mini",
+    user_details: dict | None = None,
 ) -> dict:
     """Assemble the /chat/completion request body for a document analysis."""
-    return {
+    payload = {
         "messages": [
             {
                 "role": "system",
@@ -201,6 +204,7 @@ def build_document_analysis_payload(
         "max_tokens": 2000,
         "response_schema": DOCUMENT_ANALYSIS_SCHEMA,
     }
+    return attach_user_details(payload, user_details)
 
 
 def build_image_analysis_payload(
@@ -209,9 +213,10 @@ def build_image_analysis_payload(
     output_json: dict,
     max_words: int,
     model: str = "gpt-4o-mini",
+    user_details: dict | None = None,
 ) -> dict:
     """Assemble the /chat/completion request body for an image analysis."""
-    return {
+    payload = {
         "messages": [
             {
                 "role": "system",
@@ -236,6 +241,7 @@ def build_image_analysis_payload(
         "max_tokens": 1200,
         "response_schema": IMAGE_ANALYSIS_SCHEMA,
     }
+    return attach_user_details(payload, user_details)
 
 
 # =========================================================

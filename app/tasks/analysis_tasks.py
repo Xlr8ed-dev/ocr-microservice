@@ -29,6 +29,7 @@ from app.models import (
     ImageOCRJob,
     ImageOCRStatus,
 )
+from app.services.ai_context import log_ai_request
 from app.services.analysis_input import (
     blocks_to_digest,
     image_output_to_digest,
@@ -66,11 +67,22 @@ COST_PER_IMAGE_ANALYSIS_INR = 1.0
     retry_jitter=True,
     max_retries=3,
 )
-def run_document_analysis(self, analysis_id: str) -> dict:
-    return run_async_safely(_do_run_document_analysis, analysis_id)
+def run_document_analysis(
+    self,
+    analysis_id: str,
+    user_details: dict | None = None,
+) -> dict:
+    return run_async_safely(
+        _do_run_document_analysis,
+        analysis_id,
+        user_details,
+    )
 
 
-async def _do_run_document_analysis(analysis_id: str) -> dict:
+async def _do_run_document_analysis(
+    analysis_id: str,
+    user_details: dict | None = None,
+) -> dict:
     await clients.startup()
     try:
         # --- 1. Load analysis row ---
@@ -121,6 +133,7 @@ async def _do_run_document_analysis(analysis_id: str) -> dict:
             digest=digest,
             categories=categories,
             max_words=max_words,
+            user_details=user_details,
         )
 
         try:
@@ -195,11 +208,22 @@ async def _do_run_document_analysis(analysis_id: str) -> dict:
     retry_jitter=True,
     max_retries=3,
 )
-def run_image_analysis(self, analysis_id: str) -> dict:
-    return run_async_safely(_do_run_image_analysis, analysis_id)
+def run_image_analysis(
+    self,
+    analysis_id: str,
+    user_details: dict | None = None,
+) -> dict:
+    return run_async_safely(
+        _do_run_image_analysis,
+        analysis_id,
+        user_details,
+    )
 
 
-async def _do_run_image_analysis(analysis_id: str) -> dict:
+async def _do_run_image_analysis(
+    analysis_id: str,
+    user_details: dict | None = None,
+) -> dict:
     await clients.startup()
     try:
         # --- 1. Load analysis row ---
@@ -247,6 +271,7 @@ async def _do_run_image_analysis(analysis_id: str) -> dict:
             image_type=image_type,
             output_json=output,
             max_words=max_words,
+            user_details=user_details,
         )
 
         try:
@@ -305,6 +330,7 @@ async def _do_run_image_analysis(analysis_id: str) -> dict:
 async def _post_ai(payload: dict) -> dict:
     """Post to /api/v1/chat/completions and return the parsed JSON."""
     assert clients.ai is not None, "AI client not initialised"
+    # log_ai_request("api/v1/chat/completions", payload)
     try:
         response = await clients.ai.post(
             "api/v1/chat/completions",

@@ -89,11 +89,18 @@ async def _write_usage_log(
     retry_jitter=True,
     max_retries=3,
 )
-def run_ocr_primary(self, job_id: str) -> dict:
-    return run_async_safely(_do_run_ocr_primary, job_id)
+def run_ocr_primary(
+    self,
+    job_id: str,
+    user_details: dict | None = None,
+) -> dict:
+    return run_async_safely(_do_run_ocr_primary, job_id, user_details)
 
 
-async def _do_run_ocr_primary(job_id: str) -> dict:
+async def _do_run_ocr_primary(
+    job_id: str,
+    user_details: dict | None = None,
+) -> dict:
     await clients.startup()
     try:
         async with AsyncSessionLocal() as db:
@@ -118,6 +125,7 @@ async def _do_run_ocr_primary(job_id: str) -> dict:
                         image_url=front_url,
                         prompt=BUSINESS_CARD_PROMPT,
                         image_side="front",
+                        user_details=user_details,
                     )
                     front_ocr = parse_ai_response_to_ocr_result(raw)
                     # usage log — extract from raw if present
@@ -140,6 +148,7 @@ async def _do_run_ocr_primary(job_id: str) -> dict:
                         image_url=back_url,
                         prompt=BUSINESS_CARD_PROMPT,
                         image_side="back",
+                        user_details=user_details,
                     )
                     back_ocr = parse_ai_response_to_ocr_result(raw)
                     usage = raw.get("usage") or {}
@@ -171,7 +180,11 @@ async def _do_run_ocr_primary(job_id: str) -> dict:
                 await _apply_primary_to_visitor(db, job, merged)
 
                 # --- generate summaries from notes (best-effort) ---
-                await _generate_and_store_summaries(db, job)
+                await _generate_and_store_summaries(
+                    db,
+                    job,
+                    user_details=user_details,
+                )
 
                 # --- compute duplicates now that identity is populated ---
                 visitor = await db.scalar(
@@ -246,7 +259,12 @@ async def _apply_primary_to_visitor(db, job: OCRJob, merged) -> None:
 PLACEHOLDER_SUMMARY = "No meeting notes recorded."
 
 
-async def _generate_and_store_summaries(db, job: OCRJob) -> None:
+async def _generate_and_store_summaries(
+    db,
+    job: OCRJob,
+    *,
+    user_details: dict | None = None,
+) -> None:
     """Generate notes_summarize + email_notes_summarize for the visitor.
 
     Best-effort: any failure is logged and swallowed. OCR results are
@@ -284,6 +302,7 @@ async def _generate_and_store_summaries(db, job: OCRJob) -> None:
                 "event_name": visitor.event_name,
                 "interest": visitor.interest,
             },
+            user_details=user_details,
         )
     except AIServiceError as exc:
         logger.warning(
@@ -361,11 +380,18 @@ async def _fail_workflow_if_exists(db, txn_id: str, error: str) -> None:
     retry_jitter=True,
     max_retries=3,
 )
-def run_ocr_secondary(self, job_id: str) -> dict:
-    return run_async_safely(_do_run_ocr_secondary, job_id)
+def run_ocr_secondary(
+    self,
+    job_id: str,
+    user_details: dict | None = None,
+) -> dict:
+    return run_async_safely(_do_run_ocr_secondary, job_id, user_details)
 
 
-async def _do_run_ocr_secondary(job_id: str) -> dict:
+async def _do_run_ocr_secondary(
+    job_id: str,
+    user_details: dict | None = None,
+) -> dict:
     await clients.startup()
     try:
         async with AsyncSessionLocal() as db:
@@ -391,6 +417,7 @@ async def _do_run_ocr_secondary(job_id: str) -> dict:
                             image_url=front_url,
                             prompt=BUSINESS_CARD_PROMPT,
                             image_side=f"secondary_{idx}_front",
+                            user_details=user_details,
                         )
                         front_ocr = parse_ai_response_to_ocr_result(raw)
 
@@ -399,6 +426,7 @@ async def _do_run_ocr_secondary(job_id: str) -> dict:
                             image_url=back_url,
                             prompt=BUSINESS_CARD_PROMPT,
                             image_side=f"secondary_{idx}_back",
+                            user_details=user_details,
                         )
                         back_ocr = parse_ai_response_to_ocr_result(raw)
 
