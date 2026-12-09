@@ -46,6 +46,10 @@ from app.services.ai_context import build_ai_user_details
 from app.services.batch_service import create_batch
 from app.services.extraction_edit import apply_field_edits
 from app.services.extraction_export import export_extraction
+from app.services.template_fields import (
+    merge_template_fields,
+    validate_submitted_fields,
+)
 from app.tasks.extraction_tasks import run_extraction
 from app.utils.pagination import DEFAULT_PAGE_SIZE, build_meta, parse_page
 
@@ -77,15 +81,30 @@ async def create_extraction_batch(
     user: CurrentUser = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ) -> BatchCreatedResponse:
+    # --- validate submitted fields ---------------------------------
+    try:
+        validate_submitted_fields(data.fields, data.field_count)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
     # --- validate template ----------------------------------------
-    template = await db.scalar(
-        select(Template).where(
-            Template.id == data.template_id,
-            Template.is_active.is_(True),
-        )
+    # Lock the row when the request can modify it, so two users adding fields
+    # at the same time cannot overwrite each other's additions.
+    template_stmt = select(Template).where(
+        Template.id == data.template_id,
+        Template.is_active.is_(True),
     )
+    if data.fields is not None:
+        template_stmt = template_stmt.with_for_update()
+
+    template = await db.scalar(template_stmt)
     if not template:
         raise HTTPException(400, f"Unknown template_id: {data.template_id}")
+
+    # --- merge field additions into the global template -----------
+    # Existing fields are kept; matching keys are updated; new keys appended.
+    if data.fields:
+        template.fields = merge_template_fields(template.fields, data.fields)
 
     # --- classify file types + enforce family consistency ---------
     doc_files: list = []
@@ -168,6 +187,10 @@ async def create_extraction_batch(
         extraction_ids.append(extraction.id)
 
     # --- dispatch -------------------------------------------------
+    # Commit before dispatching: a worker opens its own session and must see
+    # both the updated template fields and the extraction rows.
+    await db.commit()
+
     user_details = build_ai_user_details(user)
     for extraction_id in extraction_ids:
         run_extraction.apply_async(

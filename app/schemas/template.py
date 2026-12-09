@@ -17,11 +17,19 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class TemplateField(BaseModel):
     key: str = Field(
-        ..., description="Machine-readable field identifier, e.g. 'full_name'"
+        ...,
+        min_length=1,
+        max_length=100,
+        description="Machine-readable field identifier, e.g. 'full_name'",
     )
-    label: str = Field(..., description="Human-readable label, e.g. 'Full name'")
+    label: str = Field(
+        ...,
+        min_length=1,
+        description="Human-readable label, e.g. 'Full name'",
+    )
     type: str = Field(
         ...,
+        min_length=1,
         description="string | email | phone | date | number | list | object | table",
     )
     required: bool = False
@@ -39,8 +47,9 @@ class TemplateField(BaseModel):
 class TemplateListItem(BaseModel):
     """List item for the Templates library screen.
 
-    Includes `field_count` (a cheap summary) but not the full field list,
-    because the FE only renders the field list in the detail modal.
+    Includes the validated `fields` array so the FE can render and extend the
+    field list without a second detail request. `field_count` mirrors
+    ``len(fields)``.
     """
 
     model_config = ConfigDict(from_attributes=True)
@@ -50,6 +59,7 @@ class TemplateListItem(BaseModel):
     category: str
     description: str
     field_count: int
+    fields: list[TemplateField]
     sample_doc_url: str | None = None
 
 

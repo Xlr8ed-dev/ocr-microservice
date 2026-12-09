@@ -1,15 +1,14 @@
 """Template catalog endpoints.
 
-Read-only. Templates are seed-only in v1; no create/update/delete
-routes exist. Admin can add templates by editing the seed script and
-re-running it (upsert by ID).
+The catalog is seeded and has no CRUD routes here. Extraction requests may
+extend a template's field list (see POST /extractions); those additions are
+stored on the global template and show up on the next GET /templates.
 
 All routes require an authenticated user. Templates are global (not
 scoped by admin_id) — every user sees the same catalog.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,10 +19,10 @@ from app.schemas.common import PaginatedResponse
 from app.schemas.template import (
     TemplateCategoryListOut,
     TemplateCategoryOut,
-    TemplateField,
     TemplateListItem,
     TemplateOut,
 )
+from app.services.template_fields import parse_template_fields
 from app.utils.pagination import DEFAULT_PAGE_SIZE, build_meta, parse_page
 
 router = APIRouter(prefix="/templates", tags=["Templates"])
@@ -64,17 +63,20 @@ async def list_templates(
     )
     rows = list((await db.scalars(stmt)).all())
 
-    data = [
-        TemplateListItem(
-            id=r.id,
-            name=r.name,
-            category=r.category,
-            description=r.description,
-            field_count=len(r.fields or []),
-            sample_doc_url=r.sample_doc_url,
+    data = []
+    for r in rows:
+        fields = parse_template_fields(r.fields)
+        data.append(
+            TemplateListItem(
+                id=r.id,
+                name=r.name,
+                category=r.category,
+                description=r.description,
+                field_count=len(fields),
+                fields=fields,
+                sample_doc_url=r.sample_doc_url,
+            )
         )
-        for r in rows
-    ]
 
     return PaginatedResponse[TemplateListItem](
         data=data,
@@ -133,12 +135,8 @@ async def get_template(
         raise HTTPException(404, "Template not found.")
 
     # Validate fields against the schema so a corrupt row doesn't crash the FE.
-    # If a template's `fields` JSON is malformed, we still return it (with
-    # best-effort parsing) rather than 500ing the whole catalog.
-    try:
-        fields = [TemplateField.model_validate(f) for f in (template.fields or [])]
-    except ValidationError, TypeError:
-        fields = []
+    # Bad entries are skipped rather than 500ing the whole catalog.
+    fields = parse_template_fields(template.fields)
 
     return TemplateOut(
         id=template.id,

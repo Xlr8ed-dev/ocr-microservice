@@ -14,6 +14,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.batch import FileInput
+from app.schemas.template import TemplateField
 
 # =========================================================
 # RESULT SHAPE (per field)
@@ -55,6 +56,23 @@ class ExtractionBatchCreateRequest(BaseModel):
         max_length=30,
     )
     label: str | None = Field(default=None, max_length=255)
+
+    # Optional field list from the FE. When supplied it is merged into the
+    # stored template (existing fields are kept, matching keys are updated,
+    # new keys are appended) and the extraction uses the merged list.
+    fields: list[TemplateField] | None = Field(
+        default=None,
+        max_length=200,
+        description=(
+            "Template fields to use, including any custom fields. Existing "
+            "template fields are never removed."
+        ),
+    )
+    field_count: int | None = Field(
+        default=None,
+        ge=0,
+        description="Optional client count; must equal len(fields) when sent.",
+    )
 
 
 # =========================================================

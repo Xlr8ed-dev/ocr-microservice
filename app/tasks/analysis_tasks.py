@@ -29,7 +29,6 @@ from app.models import (
     ImageOCRJob,
     ImageOCRStatus,
 )
-from app.services.ai_context import log_ai_request
 from app.services.analysis_input import (
     blocks_to_digest,
     image_output_to_digest,

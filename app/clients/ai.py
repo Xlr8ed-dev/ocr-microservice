@@ -3,7 +3,7 @@ from typing import Any
 import httpx
 
 from app.clients.http import clients
-from app.services.ai_context import attach_user_details, log_ai_request
+from app.services.ai_context import attach_user_details
 from app.services.s3_service import normalize_download_url
 
 # =========================================================
