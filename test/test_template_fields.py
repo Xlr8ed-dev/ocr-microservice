@@ -187,7 +187,7 @@ def _template(fields):
     )
 
 
-def test_list_templates_includes_fields_and_count(client):
+def test_list_templates_includes_count_but_not_fields(client):
     template = _template(
         [
             {"key": "full_name", "label": "Full name", "type": "string"},
@@ -202,7 +202,7 @@ def test_list_templates_includes_fields_and_count(client):
     assert response.status_code == 200, response.text
     item = response.json()["data"][0]
     assert item["field_count"] == 2
-    assert [f["key"] for f in item["fields"]] == ["full_name", "email"]
+    assert "fields" not in item
 
 
 def test_post_extraction_appends_custom_field(client, monkeypatch):

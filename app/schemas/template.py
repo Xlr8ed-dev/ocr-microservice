@@ -47,9 +47,8 @@ class TemplateField(BaseModel):
 class TemplateListItem(BaseModel):
     """List item for the Templates library screen.
 
-    Includes the validated `fields` array so the FE can render and extend the
-    field list without a second detail request. `field_count` mirrors
-    ``len(fields)``.
+    Lightweight: exposes `field_count` only. Full `fields` come from
+    ``GET /templates/{template_id}``.
     """
 
     model_config = ConfigDict(from_attributes=True)
@@ -59,7 +58,6 @@ class TemplateListItem(BaseModel):
     category: str
     description: str
     field_count: int
-    fields: list[TemplateField]
     sample_doc_url: str | None = None
 
 

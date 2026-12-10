@@ -63,20 +63,17 @@ async def list_templates(
     )
     rows = list((await db.scalars(stmt)).all())
 
-    data = []
-    for r in rows:
-        fields = parse_template_fields(r.fields)
-        data.append(
-            TemplateListItem(
-                id=r.id,
-                name=r.name,
-                category=r.category,
-                description=r.description,
-                field_count=len(fields),
-                fields=fields,
-                sample_doc_url=r.sample_doc_url,
-            )
+    data = [
+        TemplateListItem(
+            id=r.id,
+            name=r.name,
+            category=r.category,
+            description=r.description,
+            field_count=len(r.fields or []),
+            sample_doc_url=r.sample_doc_url,
         )
+        for r in rows
+    ]
 
     return PaginatedResponse[TemplateListItem](
         data=data,
