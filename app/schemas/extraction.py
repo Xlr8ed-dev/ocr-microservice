@@ -11,7 +11,7 @@ Shapes are deliberately different for list vs. detail:
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.batch import FileInput
 from app.schemas.template import TemplateField
@@ -74,6 +74,60 @@ class ExtractionBatchCreateRequest(BaseModel):
         description="Optional client count; must equal len(fields) when sent.",
     )
 
+    # Optional user instructions appended to the default extraction prompt.
+    prompt: str | None = Field(
+        default=None,
+        max_length=8000,
+        description=(
+            "Extra instructions for the AI, e.g. which details to prioritise. "
+            "Appended to the default template prompt; omitted means default behaviour."
+        ),
+    )
+    # Optional AI model key from GET /extractions/models. Omitted means the
+    # default model (gpt-4o-mini).
+    model: str | None = Field(
+        default=None,
+        max_length=64,
+        description="AI model key, e.g. 'gpt-4o-mini'. Defaults to gpt-4o-mini.",
+    )
+
+    @field_validator("prompt")
+    @classmethod
+    def _validate_prompt(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        # Prompt is optional: a blank value simply means "no custom prompt".
+        value = value.strip()
+        return value or None
+
+    @field_validator("model")
+    @classmethod
+    def _validate_model(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("model must not be empty or whitespace.")
+        return value
+
+
+# =========================================================
+# AVAILABLE MODELS (GET /extractions/models)
+# =========================================================
+
+
+class ExtractionModelOut(BaseModel):
+    key: str
+    label: str
+    provider: str
+    supports_vision: bool
+    is_default: bool = False
+
+
+class ExtractionModelListOut(BaseModel):
+    default: str
+    data: list[ExtractionModelOut]
+
 
 # =========================================================
 # ACCEPTED (202 response)
@@ -122,6 +176,10 @@ class ExtractionOut(BaseModel):
     ai_tokens_in: int = 0
     ai_tokens_out: int = 0
     cost_estimate: float | None = None
+
+    ai_model: str | None = None
+    ai_provider: str | None = None
+    custom_prompt: str | None = None
 
     created_at: datetime
     started_at: datetime | None = None

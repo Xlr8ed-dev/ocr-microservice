@@ -9,8 +9,10 @@ from fastapi.testclient import TestClient
 from app.database import get_db
 from app.dependencies import CurrentUser, current_user
 from app.main import app
+from app.routers import extractions as extractions_router
 from app.routers.extractions import run_extraction
 from app.schemas.template import TemplateField
+from app.services.ai_models import DEFAULT_MODEL_KEY, ModelSpec
 from app.services.template_fields import (
     merge_template_fields,
     parse_template_fields,
@@ -145,7 +147,16 @@ class _FakeDB:
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    async def fake_resolve(key):
+        return ModelSpec(
+            key=key or DEFAULT_MODEL_KEY,
+            label=key or DEFAULT_MODEL_KEY,
+            provider="openai",
+            supports_vision=True,
+        )
+
+    monkeypatch.setattr(extractions_router, "resolve_model", fake_resolve)
     app.dependency_overrides[current_user] = lambda: CurrentUser(
         id=1,
         role="ADMIN",

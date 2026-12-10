@@ -106,6 +106,24 @@ class Extraction(Base):
     ai_tokens_out: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     cost_estimate: Mapped[float | None] = mapped_column(Float, nullable=True)
 
+    # Model requested for this extraction. Defaults to the service default so
+    # old rows and omitted request values keep working.
+    ai_model: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="gpt-4o-mini",
+        server_default="gpt-4o-mini",
+    )
+    # Provider reported by the AI service catalog for the chosen model.
+    ai_provider: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="openai",
+        server_default="openai",
+    )
+    # Optional user instructions appended to the default extraction prompt.
+    custom_prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

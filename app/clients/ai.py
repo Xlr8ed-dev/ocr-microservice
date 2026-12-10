@@ -187,8 +187,7 @@ async def vision_ocr(
         raise AIServiceError("AI service request timed out") from exc
     except httpx.HTTPStatusError as exc:
         raise AIServiceError(
-            f"AI service returned {exc.response.status_code}: "
-            f"{exc.response.text[:300]}"
+            f"AI service returned {exc.response.status_code}: {exc.response.text[:300]}"
         ) from exc
     except httpx.RequestError as exc:
         raise AIServiceError("Unable to connect to AI service") from exc
@@ -361,8 +360,7 @@ async def summarize_notes(
         raise AIServiceError("Summarize request timed out") from exc
     except httpx.HTTPStatusError as exc:
         raise AIServiceError(
-            f"Summarize returned {exc.response.status_code}: "
-            f"{exc.response.text[:300]}"
+            f"Summarize returned {exc.response.status_code}: {exc.response.text[:300]}"
         ) from exc
     except httpx.RequestError as exc:
         raise AIServiceError("Unable to connect to AI service") from exc

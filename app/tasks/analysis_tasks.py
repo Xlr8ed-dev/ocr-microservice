@@ -340,7 +340,7 @@ async def _post_ai(payload: dict) -> dict:
         raise AIServiceError("Analysis request timed out") from exc
     except httpx.HTTPStatusError as exc:
         raise AIServiceError(
-            f"AI returned {exc.response.status_code}: " f"{exc.response.text[:300]}"
+            f"AI returned {exc.response.status_code}: {exc.response.text[:300]}"
         ) from exc
     except httpx.RequestError as exc:
         raise AIServiceError("Unable to connect to AI service") from exc

@@ -38,11 +38,20 @@ from app.schemas.common import PaginatedResponse
 from app.schemas.extraction import (
     ExtractionBatchCreateRequest,
     ExtractionListItem,
+    ExtractionModelListOut,
+    ExtractionModelOut,
     ExtractionOut,
     ExtractionPatchRequest,
     ExtractionResultField,
 )
 from app.services.ai_context import build_ai_user_details
+from app.services.ai_models import (
+    ModelCatalogError,
+    UnsupportedModelError,
+    fallback_default_model,
+    list_models,
+    resolve_model,
+)
 from app.services.batch_service import create_batch
 from app.services.extraction_edit import apply_field_edits
 from app.services.extraction_export import export_extraction
@@ -86,6 +95,19 @@ async def create_extraction_batch(
         validate_submitted_fields(data.fields, data.field_count)
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+    # --- resolve requested AI model --------------------------------
+    try:
+        model_spec = await resolve_model(data.model)
+    except UnsupportedModelError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except ModelCatalogError as exc:
+        # No model was requested: keep working with the default. An explicit
+        # model cannot be validated, so fail rather than run something else.
+        if data.model is None:
+            model_spec = fallback_default_model()
+        else:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
     # --- validate template ----------------------------------------
     # Lock the row when the request can modify it, so two users adding fields
@@ -144,6 +166,14 @@ async def create_extraction_batch(
         ocr_job_type = ExtractionJobType.IMAGE
         family_files = img_files
 
+    # A text-only model cannot read image files.
+    if ocr_job_type == ExtractionJobType.IMAGE and not model_spec.supports_vision:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"Model '{model_spec.key}' does not support image extraction. "
+            "Choose a vision-capable model or upload a document.",
+        )
+
     # --- create batch ---------------------------------------------
     batch = await create_batch(
         db,
@@ -173,6 +203,9 @@ async def create_extraction_batch(
             ocr_job_type=ocr_job_type,
             status=ExtractionStatus.PENDING,
             review_needed=False,
+            ai_model=model_spec.key,
+            ai_provider=model_spec.provider,
+            custom_prompt=data.prompt,
         )
         db.add(extraction)
         await db.flush()
@@ -202,6 +235,40 @@ async def create_extraction_batch(
         batch_id=batch.id,
         total_files=len(jobs),
         jobs=jobs,
+    )
+
+
+# =========================================================
+# AVAILABLE MODELS
+# =========================================================
+
+
+@router.get("/models", response_model=ExtractionModelListOut)
+async def get_extraction_models(
+    user: CurrentUser = Depends(current_user),
+) -> ExtractionModelListOut:
+    """Models the AI service currently offers, for the FE model picker."""
+    try:
+        models = await list_models()
+    except ModelCatalogError as exc:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            str(exc),
+        ) from exc
+
+    default_key = models[0].key
+    return ExtractionModelListOut(
+        default=default_key,
+        data=[
+            ExtractionModelOut(
+                key=spec.key,
+                label=spec.label,
+                provider=spec.provider,
+                supports_vision=spec.supports_vision,
+                is_default=spec.key == default_key,
+            )
+            for spec in models
+        ],
     )
 
 
@@ -365,6 +432,9 @@ def _to_out(extraction: Extraction) -> ExtractionOut:
         ai_tokens_in=extraction.ai_tokens_in,
         ai_tokens_out=extraction.ai_tokens_out,
         cost_estimate=extraction.cost_estimate,
+        ai_model=extraction.ai_model,
+        ai_provider=extraction.ai_provider,
+        custom_prompt=extraction.custom_prompt,
         created_at=extraction.created_at,
         started_at=extraction.started_at,
         completed_at=extraction.completed_at,
