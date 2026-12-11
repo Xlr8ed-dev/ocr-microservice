@@ -13,6 +13,7 @@ schema under an optional `requested` object.
 import copy
 
 from app.services.ai_context import attach_user_details
+from app.services.ai_models import DEFAULT_MODEL_KEY
 from app.services.requested_content import (
     build_requested_instructions,
     build_requested_response_schema,
@@ -65,7 +66,7 @@ Only use "page_break" if the input explicitly marks a page boundary."""
 
 
 def _system_prompt(role: str, focus: str) -> str:
-    return f"{role}\n\n" f"{focus.strip()}\n\n" f"{_COMMON_RULES}"
+    return f"{role}\n\n{focus.strip()}\n\n{_COMMON_RULES}"
 
 
 _GENERIC_SYSTEM = _system_prompt(
@@ -413,7 +414,7 @@ def build_ai_payload(
     document_type: str = DEFAULT_DOCUMENT_TYPE,
     requested_keys: list[str] | None = None,
     requested_prompt: str | None = None,
-    model: str = "gpt-4o-mini",
+    model: str = DEFAULT_MODEL_KEY,
     user_details: dict | None = None,
 ) -> dict:
     """Assemble the /chat/completion request body."""

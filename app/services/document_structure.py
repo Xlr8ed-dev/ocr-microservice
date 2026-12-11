@@ -11,7 +11,7 @@ import httpx
 
 from app.clients.ai import AIServiceError, unwrap_ai_response
 from app.clients.http import clients
-from app.services.ai_context import log_ai_request
+from app.services.ai_models import DEFAULT_MODEL_KEY
 from app.services.document_chunk import Chunk
 from app.services.document_prompts import DEFAULT_DOCUMENT_TYPE, build_ai_payload
 from app.services.requested_content import sanitize_requested_output
@@ -46,6 +46,7 @@ async def structure_chunk(
     document_type: str = DEFAULT_DOCUMENT_TYPE,
     requested_keys: list[str] | None = None,
     requested_prompt: str | None = None,
+    model: str = DEFAULT_MODEL_KEY,
     user_details: dict | None = None,
 ) -> ChunkResult:
     """Send one chunk to the AI service and return its structured blocks.
@@ -63,6 +64,7 @@ async def structure_chunk(
         document_type=document_type,
         requested_keys=requested_keys,
         requested_prompt=requested_prompt,
+        model=model,
         user_details=user_details,
     )
 
@@ -80,7 +82,7 @@ async def structure_chunk(
         raise AIServiceError(f"Chunk {chunk.chunk_index} timed out") from exc
     except httpx.HTTPStatusError as exc:
         raise AIServiceError(
-            f"AI returned {exc.response.status_code}: " f"{exc.response.text[:300]}"
+            f"AI returned {exc.response.status_code}: {exc.response.text[:300]}"
         ) from exc
     except httpx.RequestError as exc:
         raise AIServiceError("Unable to connect to AI service") from exc

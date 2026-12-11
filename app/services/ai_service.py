@@ -3,7 +3,7 @@ from typing import Any
 
 import httpx
 
-from app.services.ai_context import attach_user_details, log_ai_request
+from app.services.ai_context import attach_user_details
 
 AI_SERVICE_URL = os.getenv("AI_SERVICE_URL", "http://192.168.1.34:8000/")
 AI_SERVICE_TIMEOUT = float(os.getenv("AI_SERVICE_TIMEOUT", "120"))

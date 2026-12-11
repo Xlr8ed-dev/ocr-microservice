@@ -25,7 +25,7 @@ from app.models import (
     ExtractionStatus,
     Template,
 )
-from app.services.ai_context import log_ai_request
+from app.services.ai_models import DEFAULT_MODEL_KEY, DEFAULT_MODEL_PROVIDER
 from app.services.batch_service import refresh_batch_counters
 from app.services.blurry_check import is_blurry
 from app.services.document_chunk import chunk_document
@@ -125,6 +125,9 @@ async def _do_run_extraction(
             template_desc = template.description
             fields = template.fields or []
             batch_id = extraction.batch_id
+            ai_model = extraction.ai_model or DEFAULT_MODEL_KEY
+            ai_provider = extraction.ai_provider or DEFAULT_MODEL_PROVIDER
+            custom_prompt = extraction.custom_prompt
 
             await refresh_batch_counters(db, batch_id)
             await db.commit()
@@ -138,7 +141,10 @@ async def _do_run_extraction(
                 template_name,
                 template_desc,
                 fields,
-                user_details,
+                ai_model=ai_model,
+                ai_provider=ai_provider,
+                custom_prompt=custom_prompt,
+                user_details=user_details,
             )
         elif job_type == ExtractionJobType.DOCUMENT:
             return await _run_document_path(
@@ -148,7 +154,10 @@ async def _do_run_extraction(
                 template_name,
                 template_desc,
                 fields,
-                user_details,
+                ai_model=ai_model,
+                ai_provider=ai_provider,
+                custom_prompt=custom_prompt,
+                user_details=user_details,
             )
         else:
             await _fail(extraction_id, f"Unknown ocr_job_type: {job_type}")
@@ -170,6 +179,10 @@ async def _run_image_path(
     template_name: str,
     template_desc: str,
     fields: list[dict],
+    *,
+    ai_model: str = DEFAULT_MODEL_KEY,
+    ai_provider: str = DEFAULT_MODEL_PROVIDER,
+    custom_prompt: str | None = None,
     user_details: dict | None = None,
 ) -> dict:
     # --- pre-flight blurry check ---
@@ -203,6 +216,9 @@ async def _run_image_path(
         template_name=template_name,
         template_description=template_desc,
         fields=fields,
+        model=ai_model,
+        provider=ai_provider,
+        custom_prompt=custom_prompt,
         user_details=user_details,
     )
 
@@ -233,6 +249,10 @@ async def _run_document_path(
     template_name: str,
     template_desc: str,
     fields: list[dict],
+    *,
+    ai_model: str = DEFAULT_MODEL_KEY,
+    ai_provider: str = DEFAULT_MODEL_PROVIDER,
+    custom_prompt: str | None = None,
     user_details: dict | None = None,
 ) -> dict:
     # --- 1. text extraction ---
@@ -274,6 +294,7 @@ async def _run_document_path(
         chunk_result = await structure_chunk(
             chunk,
             previous_last_block=previous_last_block,
+            model=ai_model,
             user_details=user_details,
         )
         results.append(chunk_result)
@@ -298,6 +319,9 @@ async def _run_document_path(
         template_name=template_name,
         template_description=template_desc,
         fields=fields,
+        model=ai_model,
+        provider=ai_provider,
+        custom_prompt=custom_prompt,
         user_details=user_details,
     )
 

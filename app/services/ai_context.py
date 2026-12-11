@@ -19,7 +19,7 @@ def log_ai_request(endpoint: str, payload: dict[str, Any]) -> None:
     """
     try:
         body = json.dumps(payload, ensure_ascii=False, indent=2, default=str)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         body = repr(payload)
     print(f"\n[AI REQUEST] POST {endpoint}\n{body}\n", flush=True)
 

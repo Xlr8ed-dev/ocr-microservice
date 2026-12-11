@@ -9,6 +9,18 @@ Both use the same field schema from the template.
 """
 
 from app.services.ai_context import attach_user_details
+from app.services.ai_models import DEFAULT_MODEL_KEY
+
+
+def _custom_instructions(custom_prompt: str | None) -> str:
+    """Render the optional user instructions block appended to a system prompt."""
+    if not custom_prompt:
+        return ""
+    return (
+        "\nADDITIONAL USER INSTRUCTIONS (follow these in addition to the rules above):\n"
+        f"{custom_prompt}\n"
+    )
+
 
 # =========================================================
 # IMAGE EXTRACTION
@@ -20,6 +32,7 @@ def build_image_system_prompt(
     template_name: str,
     template_description: str,
     fields: list[dict],
+    custom_prompt: str | None = None,
 ) -> str:
     """System prompt for the vision model.
 
@@ -27,7 +40,7 @@ def build_image_system_prompt(
     """
     field_lines = "\n".join(
         f'  - "{f["key"]}" ({f["type"]}{", required" if f.get("required") else ""}): '
-        f'{f["label"]}' + (f' — {f["description"]}' if f.get("description") else "")
+        f"{f['label']}" + (f" — {f['description']}" if f.get("description") else "")
         for f in fields
     )
 
@@ -48,7 +61,7 @@ RULES:
 - For "list" type fields, return an array. For "object" type fields, return a JSON object.
 - Do not invent fields. Do not omit required fields (return null if missing).
 - Output must be a single JSON object mapping field keys to {{value, confidence}}.
-"""
+{_custom_instructions(custom_prompt)}"""
 
 
 def build_image_user_prompt() -> str:
@@ -90,6 +103,7 @@ def build_document_system_prompt(
     template_name: str,
     template_description: str,
     fields: list[dict],
+    custom_prompt: str | None = None,
 ) -> str:
     """System prompt for text-based extraction.
 
@@ -98,7 +112,7 @@ def build_document_system_prompt(
     """
     field_lines = "\n".join(
         f'  - "{f["key"]}" ({f["type"]}{", required" if f.get("required") else ""}): '
-        f'{f["label"]}' + (f' — {f["description"]}' if f.get("description") else "")
+        f"{f['label']}" + (f" — {f['description']}" if f.get("description") else "")
         for f in fields
     )
 
@@ -119,11 +133,11 @@ RULES:
 - Do not invent fields. Do not omit required fields (return null if missing).
 - Preserve original text for names, dates, amounts — do NOT translate or normalize.
 - Output must be a single JSON object mapping field keys to {{value, confidence}}.
-"""
+{_custom_instructions(custom_prompt)}"""
 
 
 def build_document_user_prompt(*, document_text: str) -> str:
-    return "Document content:\n" "---\n" f"{document_text}\n" "---"
+    return f"Document content:\n---\n{document_text}\n---"
 
 
 def build_document_response_schema(fields: list[dict]) -> dict:
@@ -142,7 +156,9 @@ def build_image_extraction_payload(
     template_name: str,
     template_description: str,
     fields: list[dict],
-    model: str = "gpt-4o-mini",
+    model: str = DEFAULT_MODEL_KEY,
+    provider: str = "openai",
+    custom_prompt: str | None = None,
     user_details: dict | None = None,
 ) -> dict:
     """Assemble the /chat/vision request for image extraction."""
@@ -157,6 +173,7 @@ def build_image_extraction_payload(
                             template_name=template_name,
                             template_description=template_description,
                             fields=fields,
+                            custom_prompt=custom_prompt,
                         ),
                     }
                 ],
@@ -176,7 +193,7 @@ def build_image_extraction_payload(
                 ],
             },
         ],
-        "provider": "openai",
+        "provider": provider,
         "model": model,
         "service": "OCR Visitor Service — Image Extraction",
         "use_rag": False,
@@ -193,7 +210,9 @@ def build_document_extraction_payload(
     template_name: str,
     template_description: str,
     fields: list[dict],
-    model: str = "gpt-4o-mini",
+    model: str = DEFAULT_MODEL_KEY,
+    provider: str = "openai",
+    custom_prompt: str | None = None,
     user_details: dict | None = None,
 ) -> dict:
     """Assemble the /chat/completion request for document extraction."""
@@ -205,6 +224,7 @@ def build_document_extraction_payload(
                     template_name=template_name,
                     template_description=template_description,
                     fields=fields,
+                    custom_prompt=custom_prompt,
                 ),
             },
             {
@@ -212,7 +232,7 @@ def build_document_extraction_payload(
                 "content": build_document_user_prompt(document_text=document_text),
             },
         ],
-        "provider": "openai",
+        "provider": provider,
         "model": model,
         "service": "OCR Visitor Service — Document Extraction",
         "use_rag": False,
