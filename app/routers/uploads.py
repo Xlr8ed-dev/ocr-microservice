@@ -9,6 +9,11 @@ from app.schemas.upload import (
     PresignResponse,
 )
 from app.services import s3_service
+from app.services.batch_limits import (
+    BatchLimitError,
+    max_file_size_bytes,
+    validate_file_count,
+)
 
 router = APIRouter(prefix="/uploads", tags=["Uploads"])
 
@@ -29,13 +34,18 @@ async def create_presigned_uploads(
     (or /images, /extractions) with the resulting `file_url`.
     """
     uploads: list[PresignedUploadOut] = []
-    max_bytes = s3_service.settings.S3_UPLOAD_MAX_MB * 1024 * 1024
+    max_bytes = max_file_size_bytes()
+    max_mb = max_bytes // (1024 * 1024)
+    try:
+        validate_file_count(len(data.files))
+    except BatchLimitError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
     for f in data.files:
         if f.size_bytes > max_bytes:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
-                f"File '{f.file_name}' exceeds the {s3_service.settings.S3_UPLOAD_MAX_MB} MB limit.",
+                f"File '{f.file_name}' exceeds the {max_mb} MB limit.",
             )
 
         try:

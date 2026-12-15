@@ -9,6 +9,7 @@ from pydantic import (
     StringConstraints,
 )
 
+from app.config import settings
 from app.schemas.batch import FileInput
 
 RequestedKey = Annotated[
@@ -39,7 +40,7 @@ class ImageTypeListOut(BaseModel):
 
 
 class ImageBatchCreateRequest(BaseModel):
-    """Create a batch of image OCR jobs. 1 to 30 files.
+    """Create a batch of image OCR jobs. 1 to 10 files.
 
     Accepted file_type values: jpg | jpeg | png | webp.
     All files in the batch share the same image_type.
@@ -53,7 +54,7 @@ class ImageBatchCreateRequest(BaseModel):
     files: list[FileInput] = Field(
         ...,
         min_length=1,
-        max_length=30,
+        max_length=settings.MAX_FILES_PER_BATCH,
     )
     label: str | None = Field(default=None, max_length=255)
 

@@ -23,6 +23,11 @@ from app.schemas.image import (
     ImageTypeListOut,
 )
 from app.services.ai_context import build_ai_user_details
+from app.services.batch_limits import (
+    BatchLimitError,
+    validate_file_count,
+    validate_file_sizes,
+)
 from app.services.batch_service import create_batch
 from app.services.image_prompts import IMAGE_TYPE_META
 from app.services.requested_content import (
@@ -72,6 +77,13 @@ async def create_image_batch(
     user: CurrentUser = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ) -> BatchCreatedResponse:
+    # --- enforce batch/file limits --------------------------------
+    try:
+        validate_file_count(len(data.files))
+        await validate_file_sizes(data.files)
+    except BatchLimitError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
     # --- validate image_type --------------------------------------
     try:
         image_type = ImageOCRType(data.image_type)

@@ -142,6 +142,10 @@ class Settings(BaseSettings):
     S3_PRESIGN_EXPIRES_SECONDS: int = 3600
     S3_UPLOAD_MAX_MB: int = 50
 
+    # --- Batch limits (OCR uploads) --------------------------------
+    # Maximum files accepted in one documents / images / extractions batch.
+    MAX_FILES_PER_BATCH: int = 10
+
     # --- CORS -----------------------------------------------------
     # Browser origins allowed to call this API. Accepts either a JSON array
     # (["https://a", "https://b"]) or a comma-separated list (https://a,https://b).

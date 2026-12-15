@@ -52,6 +52,11 @@ from app.services.ai_models import (
     list_models,
     resolve_model,
 )
+from app.services.batch_limits import (
+    BatchLimitError,
+    validate_file_count,
+    validate_file_sizes,
+)
 from app.services.batch_service import create_batch
 from app.services.extraction_edit import apply_field_edits
 from app.services.extraction_export import export_extraction
@@ -90,6 +95,13 @@ async def create_extraction_batch(
     user: CurrentUser = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ) -> BatchCreatedResponse:
+    # --- enforce batch/file limits --------------------------------
+    try:
+        validate_file_count(len(data.files))
+        await validate_file_sizes(data.files)
+    except BatchLimitError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
     # --- validate submitted fields ---------------------------------
     try:
         validate_submitted_fields(data.fields, data.field_count)

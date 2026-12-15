@@ -17,6 +17,8 @@ from typing import Any
 
 from pydantic import AliasChoices, BaseModel, Field, model_validator
 
+from app.config import settings
+
 
 class FilePresignRequest(BaseModel):
     file_name: str = Field(
@@ -42,8 +44,8 @@ class PresignRequest(BaseModel):
     files: list[FilePresignRequest] = Field(
         ...,
         min_length=1,
-        max_length=30,
-        description="1 to 30 files to upload",
+        max_length=settings.MAX_FILES_PER_BATCH,
+        description=f"1 to {settings.MAX_FILES_PER_BATCH} files to upload",
     )
 
     @model_validator(mode="before")

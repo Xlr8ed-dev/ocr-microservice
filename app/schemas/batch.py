@@ -7,7 +7,7 @@ from this uniform contract, regardless of file type.
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 # =========================================================
 # FILE INPUT
@@ -22,6 +22,15 @@ class FileInput(BaseModel):
     file_type: str = Field(
         ...,
         description="File extension without the dot, e.g. 'pdf', 'jpg'",
+    )
+    size_bytes: int | None = Field(
+        default=None,
+        ge=1,
+        validation_alias=AliasChoices("size_bytes", "file_size", "size"),
+        description=(
+            "Optional file size in bytes. Checked against the per-file limit; "
+            "`file_size` and `size` are accepted as aliases."
+        ),
     )
 
 

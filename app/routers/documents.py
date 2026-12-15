@@ -29,6 +29,11 @@ from app.schemas.document import (
     DocumentTypeListOut,
 )
 from app.services.ai_context import build_ai_user_details
+from app.services.batch_limits import (
+    BatchLimitError,
+    validate_file_count,
+    validate_file_sizes,
+)
 from app.services.batch_service import create_batch
 from app.services.document_export import (
     render_blocks_as_markdown,
@@ -90,6 +95,13 @@ async def create_document_batch(
     user: CurrentUser = Depends(current_user),
     db: AsyncSession = Depends(get_db),
 ) -> BatchCreatedResponse:
+    # --- enforce batch/file limits --------------------------------
+    try:
+        validate_file_count(len(data.files))
+        await validate_file_sizes(data.files)
+    except BatchLimitError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
     # --- validate file types --------------------------------------
     invalid = [
         f.file_name

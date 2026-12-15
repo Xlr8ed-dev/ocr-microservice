@@ -71,6 +71,30 @@ def is_admin_owner_of_key(admin_id: int, file_key: str) -> bool:
     return file_key.startswith(f"ocr-uploads/{admin_id}/")
 
 
+def get_object_size(url: str) -> int | None:
+    """Return the stored object size for one of our S3 URLs, or None.
+
+    Used to enforce the per-file limit when the caller did not send
+    ``size_bytes``. Failures are treated as "unknown" and do not block the
+    request; the upload presign already caps the size at S3 level.
+    """
+    file_key = extract_key_from_url(url)
+    if not file_key:
+        return None
+
+    try:
+        response = get_s3_client().head_object(
+            Bucket=settings.AWS_STORAGE_BUCKET_NAME,
+            Key=file_key,
+        )
+    except ClientError:
+        logger.warning("Could not read size for s3://%s", file_key, exc_info=True)
+        return None
+
+    size = response.get("ContentLength")
+    return int(size) if isinstance(size, int) else None
+
+
 # =========================================================
 # PRESIGNED POST (UPLOAD)
 # =========================================================

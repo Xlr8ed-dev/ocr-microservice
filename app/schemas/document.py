@@ -19,6 +19,7 @@ from pydantic import (
     StringConstraints,
 )
 
+from app.config import settings
 from app.schemas.batch import FileInput
 
 RequestedKey = Annotated[
@@ -129,7 +130,7 @@ class DocumentOutput(BaseModel):
 
 
 class DocumentBatchCreateRequest(BaseModel):
-    """Create a batch of document OCR jobs. 1 to 30 files.
+    """Create a batch of document OCR jobs. 1 to 10 files.
 
     Accepted file_type values: pdf | docx | txt.
     """
@@ -137,8 +138,8 @@ class DocumentBatchCreateRequest(BaseModel):
     files: list[FileInput] = Field(
         ...,
         min_length=1,
-        max_length=30,
-        description="1 to 30 files. All must be document types.",
+        max_length=settings.MAX_FILES_PER_BATCH,
+        description=f"1 to {settings.MAX_FILES_PER_BATCH} files. All must be document types.",
     )
     document_type: str | None = Field(
         default=None,

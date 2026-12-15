@@ -13,6 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.config import settings
 from app.schemas.batch import FileInput
 from app.schemas.template import TemplateField
 
@@ -42,7 +43,7 @@ class ExtractionResultField(BaseModel):
 
 
 class ExtractionBatchCreateRequest(BaseModel):
-    """Create a batch of template extractions. 1 to 30 files.
+    """Create a batch of template extractions. 1 to 10 files.
 
     All files in one extraction batch must share the same file-family
     (all document types OR all image types). Mixed PDF + JPG in one
@@ -53,7 +54,7 @@ class ExtractionBatchCreateRequest(BaseModel):
     files: list[FileInput] = Field(
         ...,
         min_length=1,
-        max_length=30,
+        max_length=settings.MAX_FILES_PER_BATCH,
     )
     label: str | None = Field(default=None, max_length=255)
 
